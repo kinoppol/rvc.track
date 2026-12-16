@@ -94,31 +94,24 @@ function layout_start(string $title, string $active = '', array $opts = []): voi
     }
     $nav = [];
     if ($u) {
-        $nav[] = ['home', 'home', 'ภาพรวม', null];
-        $nav[] = ['tasks', 'inbox', 'งานของฉัน', $pendingCount ?: null];
-        if (can_view_all()) {
-            $nav[] = ['requests', 'stack', 'คำขอข้อมูล', null];
-            $nav[] = ['library', 'archive', 'คลังข้อมูลที่ส่งแล้ว', null];
+        foreach (nav_groups() as $g) {
+            if ($g['sep'] ?? false) {
+                $nav[] = ['-', '', $g['label'], null, []];
+                continue;
+            }
+            $tabs = array_values(array_filter($g['tabs'], static fn ($t) => $t[3]));
+            if (!$tabs) {
+                continue;
+            }
+            $nav[] = [$tabs[0][0], $g['icon'], $g['label'], $g['badge'] ?? null, array_column($tabs, 0)];
         }
-        $nav[] = ['-', '', 'ข้อมูลกลาง', null];
-        if (can_view_all()) {
-            $nav[] = ['indicators', 'chart', 'ตัวชี้วัด ศธ.02', null];
+        // drop separators with nothing under them
+        $nav = array_values(array_filter($nav, static fn ($n, $i) => $n[0] !== '-' || (isset($nav[$i + 1]) && $nav[$i + 1][0] !== '-'), ARRAY_FILTER_USE_BOTH));
+        $badges = ['tasks' => $pendingCount ?: null];
+        foreach ($nav as &$n) {
+            $n[3] = $badges[$n[0]] ?? null;
         }
-        if (can_manage()) {
-            $nav[] = ['students', 'people', 'นำเข้าข้อมูลนักเรียน', null];
-        }
-        $nav[] = ['ic', 'shield', 'ควบคุมภายใน ปค.4/ปค.5', null];
-        if (has_role('admin')) {
-            $nav[] = ['-', '', 'ผู้ดูแลระบบ', null];
-            $nav[] = ['users', 'users', 'ผู้ใช้งาน', null];
-            $nav[] = ['oa', 'key', 'RVC-ONE', null];
-            $nav[] = ['ai', 'chat', 'ผู้ช่วย AI', null];
-            $nav[] = ['departments', 'building', 'ฝ่าย / งาน', null];
-            $nav[] = ['settings', 'gear', 'ตั้งค่าระบบ', null];
-            $nav[] = ['migrations', 'db', 'Migrations', null];
-            $nav[] = ['update', 'repeat', 'อัปเดตระบบ', null];
-            $nav[] = ['audit', 'log', 'บันทึกการใช้งาน', null];
-        }
+        unset($n);
     }
     $bodyClass = $opts['body_class'] ?? '';
     ?><!DOCTYPE html>
@@ -143,11 +136,11 @@ function layout_start(string $title, string $active = '', array $opts = []): voi
     </a>
     <button class="rail-collapse" type="button" data-collapse-rail aria-label="ยุบ/ขยายเมนู" title="ยุบ/ขยายเมนู"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     <nav class="rail-nav">
-      <?php foreach ($nav as [$r, $ic, $label, $badge]): ?>
+      <?php foreach ($nav as [$r, $ic, $label, $badge, $routes]): ?>
         <?php if ($r === '-'): ?>
           <div class="rail-sep"><?= h($label) ?></div>
         <?php else: ?>
-          <a href="<?= url($r) ?>" class="<?= $active === $r ? 'on' : '' ?>" title="<?= h($label) ?>"><?= icon($ic) ?><span><?= h($label) ?></span><?php if ($badge): ?><em><?= (int) $badge ?></em><?php endif; ?></a>
+          <a href="<?= url($r) ?>" class="<?= in_array($active, $routes, true) ? 'on' : '' ?>" title="<?= h($label) ?>"><?= icon($ic) ?><span><?= h($label) ?></span><?php if ($badge): ?><em><?= (int) $badge ?></em><?php endif; ?></a>
         <?php endif; ?>
       <?php endforeach; ?>
     </nav>
@@ -163,9 +156,67 @@ function layout_start(string $title, string $active = '', array $opts = []): voi
 <?php else: ?>
 <main class="main main-bare">
 <?php endif; ?>
+<?php if ($u) { echo section_tabs((string) ($_GET['r'] ?? 'home')); } ?>
 <?php foreach (flashes() as $f): ?>
     <div class="flash flash-<?= h($f['type']) ?>" role="status"><?= h($f['msg']) ?></div>
 <?php endforeach;
+}
+
+/**
+ * Side menu groups. Each group is one menu item; when it holds more than one page the
+ * pages appear as tabs at the top of each of them. Tab: [route, label, icon, visible].
+ */
+function nav_groups(): array
+{
+    $view = can_view_all();
+    $manage = can_manage();
+    $admin = has_role('admin');
+    return [
+        ['icon' => 'home', 'label' => 'ภาพรวม', 'tabs' => [['home', 'ภาพรวม', 'home', true]]],
+        ['icon' => 'inbox', 'label' => 'งานของฉัน', 'tabs' => [['tasks', 'งานของฉัน', 'inbox', true]]],
+        ['icon' => 'stack', 'label' => 'คำขอข้อมูล', 'tabs' => [
+            ['requests', 'คำขอข้อมูล', 'stack', $view],
+            ['library', 'คลังข้อมูลที่ส่งแล้ว', 'archive', $view],
+        ]],
+        ['sep' => true, 'label' => 'ข้อมูลกลาง'],
+        ['icon' => 'chart', 'label' => 'ข้อมูลนักเรียน ศธ.02', 'tabs' => [
+            ['indicators', 'ตัวชี้วัด', 'chart', $view],
+            ['students', 'นำเข้าข้อมูลนักเรียน', 'people', $manage],
+        ]],
+        ['icon' => 'shield', 'label' => 'ควบคุมภายใน ปค.4/ปค.5', 'tabs' => [['ic', 'ควบคุมภายใน', 'shield', true]]],
+        ['sep' => true, 'label' => 'ผู้ดูแลระบบ'],
+        ['icon' => 'users', 'label' => 'ผู้ใช้และหน่วยงาน', 'tabs' => [
+            ['users', 'ผู้ใช้งาน', 'users', $admin],
+            ['departments', 'ฝ่าย / งาน', 'building', $admin],
+            ['oa', 'RVC-ONE', 'key', $admin],
+        ]],
+        ['icon' => 'gear', 'label' => 'ตั้งค่า', 'tabs' => [
+            ['settings', 'ตั้งค่าทั่วไป', 'gear', $admin],
+            ['ai', 'ผู้ช่วย AI', 'chat', $admin],
+        ]],
+        ['icon' => 'repeat', 'label' => 'ดูแลระบบ', 'tabs' => [
+            ['update', 'อัปเดตระบบ', 'repeat', $admin],
+            ['migrations', 'Migrations', 'db', $admin],
+            ['audit', 'บันทึกการใช้งาน', 'log', $admin],
+        ]],
+    ];
+}
+
+/** Tabs for the menu group that the current page belongs to (only on the group's own pages). */
+function section_tabs(string $route): string
+{
+    foreach (nav_groups() as $g) {
+        $tabs = array_values(array_filter($g['tabs'] ?? [], static fn ($t) => $t[3]));
+        if (count($tabs) < 2 || !in_array($route, array_column($tabs, 0), true)) {
+            continue;
+        }
+        $html = '<nav class="tabs section-tabs" aria-label="' . h($g['label']) . '">';
+        foreach ($tabs as [$r, $label, $ic]) {
+            $html .= '<a href="' . url($r) . '"' . ($r === $route ? ' class="on" aria-current="page"' : '') . '>' . icon($ic, 16) . '<span>' . h($label) . '</span></a>';
+        }
+        return $html . '</nav>';
+    }
+    return '';
 }
 
 function layout_end(): void

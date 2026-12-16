@@ -1211,6 +1211,12 @@ body.is-busy { overflow: hidden; }
 .figure.figure-warn { --fc: var(--brick); --ft: var(--brick-tint); }
 .figure.figure-hot { --fc: var(--indigo); --ft: var(--indigo-tint); }
 
+/* section tabs: pages of one side-menu group */
+.section-tabs { margin: 0 0 18px; }
+.section-tabs a { display: inline-flex; align-items: center; gap: 7px; }
+.section-tabs a .ic { color: var(--muted); }
+.section-tabs a.on .ic { color: var(--brick); }
+
 /* ---------- print (send-out sheet) ---------- */
 @media print {
   @page { size: A4; margin: 16mm 14mm; }
