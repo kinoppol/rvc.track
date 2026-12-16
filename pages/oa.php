@@ -69,10 +69,10 @@ layout_start('RVC-ONE', 'oa');
 page_head('RVC-ONE', 'เข้าสู่ระบบด้วยบัญชีกลาง & ซิงค์รายชื่อ', '', 'ให้บุคลากรเข้าสู่ระบบด้วยบัญชี RVC-ONE ของวิทยาลัย (รหัสผ่าน + OTP) และดึงรายชื่อครูและบุคลากรมาเป็นผู้ใช้ของระบบนี้อัตโนมัติ — ไม่เก็บเลขบัตรประชาชน เบอร์โทร หรือวันเกิด');
 ?>
 <section class="figures">
-  <div class="figure <?= $enabled ? '' : 'figure-warn' ?>"><b class="small-fig"><?= $enabled ? 'พร้อมใช้' : 'ยังไม่ตั้งค่า' ?></b><span>การเชื่อมต่อ (client_secret <?= $enabled ? ($secretFromEnv ? 'จาก env' : 'ใน config') : 'ยังไม่มี' ?>)</span></div>
-  <div class="figure"><b><?= $linked ?></b><span>ผู้ใช้ที่เชื่อมกับ RVC-ONE</span></div>
-  <div class="figure"><b><?= $suspended ?></b><span>ถูกระงับตาม RVC-ONE</span></div>
-  <div class="figure"><b><?= $localOnly ?></b><span>บัญชีในระบบนี้อย่างเดียว</span></div>
+  <div class="figure fig-green <?= $enabled ? '' : 'figure-warn' ?>"><?= fig_ic('st-plug') ?><b class="small-fig"><?= $enabled ? 'พร้อมใช้' : 'ยังไม่ตั้งค่า' ?></b><span>การเชื่อมต่อ (client_secret <?= $enabled ? ($secretFromEnv ? 'จาก env' : 'ใน config') : 'ยังไม่มี' ?>)</span></div>
+  <div class="figure fig-blue"><?= fig_ic('st-link') ?><b><?= $linked ?></b><span>ผู้ใช้ที่เชื่อมกับ RVC-ONE</span></div>
+  <div class="figure fig-red"><?= fig_ic('st-user-x') ?><b><?= $suspended ?></b><span>ถูกระงับตาม RVC-ONE</span></div>
+  <div class="figure fig-violet"><?= fig_ic('st-user-key') ?><b><?= $localOnly ?></b><span>บัญชีในระบบนี้อย่างเดียว</span></div>
 </section>
 
 <div class="cols cols-2">

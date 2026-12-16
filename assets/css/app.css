@@ -1206,8 +1206,10 @@ body.is-busy { overflow: hidden; }
 .figure > .fig-ic { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
   color: var(--fc); background: #fff; box-shadow: 0 6px 14px -8px var(--fc); }
 .figure > .fig-ic .ic { stroke-width: 1.9; }
-.figures-ind .figure b { padding-right: 46px; }
-.figures-ind .figure > span:not(.fig-ic) { padding-right: 8px; }
+.figure:has(> .fig-ic) b { padding-right: 46px; }
+.figure:has(> .fig-ic) > span:not(.fig-ic) { padding-right: 8px; }
+.figure.figure-warn { --fc: var(--brick); --ft: var(--brick-tint); }
+.figure.figure-hot { --fc: var(--indigo); --ft: var(--indigo-tint); }
 
 /* ---------- print (send-out sheet) ---------- */
 @media print {

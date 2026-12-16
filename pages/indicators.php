@@ -127,7 +127,7 @@ if (!$active): ?>
 <section class="figures figures-ind">
   <?php foreach ($presets as [$label, $k, $ip, $ic, $tone]): $r = indicator_compute($k, $ip); ?>
     <a class="figure fig-<?= $r['error'] ? 'red' : $tone ?>" href="<?= url('indicators', ['k' => $k, 'ip' => $ip, 'y' => $y]) ?>#detail" title="<?= h($r['desc']) ?>">
-      <span class="fig-ic"><?= icon($ic, 24) ?></span>
+      <?= fig_ic($ic) ?>
       <b><?= $r['value'] === null ? '—' : h(num($r['value'], 2)) ?></b><span><?= h($label) ?></span></a>
   <?php endforeach; ?>
 </section>

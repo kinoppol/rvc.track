@@ -44,10 +44,10 @@ layout_start('Migrations', 'migrations');
 page_head('Migrations', 'การปรับปรุงโครงสร้างฐานข้อมูล', '', 'เมื่ออัปเดตไฟล์ระบบรุ่นใหม่ (มีไฟล์ใหม่ในโฟลเดอร์ <code>/migrations</code>) ให้กด “รัน migration ที่ค้าง” — ควรสำรองฐานข้อมูลก่อนทุกครั้ง');
 ?>
 <section class="figures">
-  <div class="figure"><b><?= count($status) - count($pending) ?></b><span>ปรับแล้ว</span></div>
-  <div class="figure <?= $pending ? 'figure-hot' : '' ?>"><b><?= count($pending) ?></b><span>รอปรับ</span></div>
-  <div class="figure"><b><?= $lastBatch ?></b><span>batch ล่าสุด</span></div>
-  <div class="figure"><b class="small-fig"><?= h(preg_replace('/-.*/', '', $ver)) ?></b><span><?= stripos($ver, 'mariadb') !== false ? 'MariaDB' : 'MySQL' ?> · PHP <?= h(PHP_VERSION) ?></span></div>
+  <div class="figure fig-green"><?= fig_ic('st-db-check') ?><b><?= count($status) - count($pending) ?></b><span>ปรับแล้ว</span></div>
+  <div class="figure fig-amber <?= $pending ? 'figure-warn' : '' ?>"><?= fig_ic('st-hourglass') ?><b><?= count($pending) ?></b><span>รอปรับ</span></div>
+  <div class="figure fig-blue"><?= fig_ic('st-layers') ?><b><?= $lastBatch ?></b><span>batch ล่าสุด</span></div>
+  <div class="figure fig-violet"><?= fig_ic('st-server') ?><b class="small-fig"><?= h(preg_replace('/-.*/', '', $ver)) ?></b><span><?= stripos($ver, 'mariadb') !== false ? 'MariaDB' : 'MySQL' ?> · PHP <?= h(PHP_VERSION) ?></span></div>
 </section>
 
 <div class="btn-row block">

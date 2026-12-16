@@ -89,10 +89,10 @@ if ($result):
   <?php endif; ?>
 
   <section class="figures">
-    <div class="figure"><b class="small-fig"><?= h($st['hash'] ?: '—') ?></b><span>รุ่นปัจจุบัน · <?= $st['date'] ? thai_date($st['date'], true) : '' ?></span></div>
-    <div class="figure"><b class="small-fig"><?= h($st['branch']) ?></b><span>ติดตาม <?= h($st['upstream']) ?></span></div>
-    <div class="figure <?= $st['modified'] ? 'figure-warn' : '' ?>"><b><?= count($st['modified']) ?></b><span>ไฟล์ที่แก้บนเครื่องนี้ (จะถูกทับ)</span></div>
-    <div class="figure"><b class="small-fig">v<?= h(APP_VERSION) ?></b><span><?= h(mb_strimwidth($st['subject'], 0, 60, '…')) ?></span></div>
+    <div class="figure fig-blue"><?= fig_ic('st-commit') ?><b class="small-fig"><?= h($st['hash'] ?: '—') ?></b><span>รุ่นปัจจุบัน · <?= $st['date'] ? thai_date($st['date'], true) : '' ?></span></div>
+    <div class="figure fig-violet"><?= fig_ic('st-branch') ?><b class="small-fig"><?= h($st['branch']) ?></b><span>ติดตาม <?= h($st['upstream']) ?></span></div>
+    <div class="figure fig-amber <?= $st['modified'] ? 'figure-warn' : '' ?>"><?= fig_ic('st-file-edit') ?><b><?= count($st['modified']) ?></b><span>ไฟล์ที่แก้บนเครื่องนี้ (จะถูกทับ)</span></div>
+    <div class="figure fig-green"><?= fig_ic('st-tag') ?><b class="small-fig">v<?= h(APP_VERSION) ?></b><span><?= h(mb_strimwidth($st['subject'], 0, 60, '…')) ?></span></div>
   </section>
 
   <div class="update-actions block">

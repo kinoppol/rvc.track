@@ -136,10 +136,10 @@ layout_start('ผู้ช่วย AI', 'ai');
 page_head('ผู้ช่วย AI', 'ไอคอนลอยมุมจอ · ทำงานตามสิทธิ์ของผู้ใช้', '', 'เชื่อม LLM ได้หลายเจ้า (OpenRouter, Google AI Studio, ThaiLLM, Ollama หรือเซิร์ฟเวอร์ที่รองรับ OpenAI API) เปิดได้ทีละตัวหรือหลายตัวให้ผู้ใช้เลือก คีย์ API เก็บใน <code>config/config.php</code> เท่านั้น ไม่อยู่ในฐานข้อมูลหรือ git');
 ?>
 <section class="figures">
-  <div class="figure <?= $enabled && $available ? '' : 'figure-warn' ?>"><b class="small-fig"><?= $enabled ? ($available ? 'เปิดอยู่' : 'ยังไม่มีโมเดล') : 'ปิดอยู่' ?></b><span>สถานะผู้ช่วย AI</span></div>
-  <div class="figure"><b><?= count($providers) ?></b><span>ผู้ให้บริการ API</span></div>
-  <div class="figure"><b><?= count($available) ?></b><span>โมเดลที่ผู้ใช้เลือกได้</span></div>
-  <div class="figure"><b><?= $uses ?></b><span>ข้อความใน 30 วัน</span></div>
+  <div class="figure fig-green <?= $enabled && $available ? '' : 'figure-warn' ?>"><?= fig_ic('st-power') ?><b class="small-fig"><?= $enabled ? ($available ? 'เปิดอยู่' : 'ยังไม่มีโมเดล') : 'ปิดอยู่' ?></b><span>สถานะผู้ช่วย AI</span></div>
+  <div class="figure fig-blue"><?= fig_ic('st-server') ?><b><?= count($providers) ?></b><span>ผู้ให้บริการ API</span></div>
+  <div class="figure fig-violet"><?= fig_ic('st-cpu') ?><b><?= count($available) ?></b><span>โมเดลที่ผู้ใช้เลือกได้</span></div>
+  <div class="figure fig-amber"><?= fig_ic('st-chat') ?><b><?= $uses ?></b><span>ข้อความใน 30 วัน</span></div>
 </section>
 
 <form method="post" class="card card-pad ai-settings">
