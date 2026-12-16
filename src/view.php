@@ -35,6 +35,23 @@ function icon(string $name, int $size = 18): string
         'shield' => '<path d="M12 3l7 3v6c0 4.2-3 7.6-7 9-4-1.4-7-4.8-7-9V6z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/>',
         'chart' => '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
         'people' => '<circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="8" r="2.6"/><path d="M3.5 18c.4-2.8 2.2-4.3 4.5-4.3s4.1 1.5 4.5 4.3M11.5 18c.4-2.8 2.2-4.3 4.5-4.3s4.1 1.5 4.5 4.3"/>',
+        // indicator stat icons
+        'st-group' => '<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
+        'st-backpack' => '<path d="M6 9a6 6 0 0 1 12 0v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 5V4a3 3 0 0 1 6 0v1M9 13h6v4H9z"/>',
+        'st-book' => '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5M9 7h7M9 10.5h5"/>',
+        'st-calendar' => '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/>',
+        'st-user-plus' => '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/>',
+        'st-user-minus' => '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 13 0M16 11h6"/>',
+        'st-briefcase' => '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12.5h18M11 12.5v2h2v-2"/>',
+        'st-link' => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+        'st-gift' => '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10.5 3.5 8 4.5 9 8 12 8zM12 8s1.5-4.5 4-3.5S15 8 12 8z"/>',
+        'st-cap' => '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/>',
+        'st-target' => '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+        'st-undo' => '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+        'st-access' => '<circle cx="12" cy="4.5" r="1.8"/><path d="M12 7.5v6h5l2 5M12 10h5"/><path d="M9.3 11.2a5 5 0 1 0 6.4 6.6"/>',
+        'st-trend-down' => '<path d="M3 6l6.5 6.5 4-4L21 16"/><path d="M21 10.5V16h-5.5"/>',
+        'st-badge' => '<circle cx="12" cy="9" r="5.5"/><path d="M9 13.8L7.5 21l4.5-2.5 4.5 2.5-1.5-7.2"/><path d="M10 9l1.5 1.5L14.5 7.5"/>',
+        'st-rocket' => '<path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2"/><path d="M9 15l-3-3c1-4 4.5-8.5 14-9-.5 9.5-5 13-9 14z"/><circle cx="14.5" cy="9.5" r="1.6"/>',
         'repeat' => '<path d="M4 9a7 7 0 0 1 12-3l2 2M20 15a7 7 0 0 1-12 3l-2-2"/><path d="M18 4v4h-4M6 20v-4h4"/>',
     ];
     $p = $paths[$name] ?? '';
@@ -72,6 +89,7 @@ function layout_start(string $title, string $active = '', array $opts = []): voi
             $nav[] = ['-', '', 'ผู้ดูแลระบบ', null];
             $nav[] = ['users', 'users', 'ผู้ใช้งาน', null];
             $nav[] = ['oa', 'key', 'RVC-ONE', null];
+            $nav[] = ['ai', 'chat', 'ผู้ช่วย AI', null];
             $nav[] = ['departments', 'building', 'ฝ่าย / งาน', null];
             $nav[] = ['settings', 'gear', 'ตั้งค่าระบบ', null];
             $nav[] = ['migrations', 'db', 'Migrations', null];
@@ -89,6 +107,7 @@ function layout_start(string $title, string $active = '', array $opts = []): voi
 <title><?= h($title) ?> · <?= h(app_name()) ?></title>
 <link rel="stylesheet" href="<?= asset('css/fonts.css') ?>">
 <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
+<script>try { if (localStorage.getItem('railMini') === '1') document.documentElement.classList.add('rail-mini'); } catch (e) {}</script>
 <link rel="icon" href="data:image/svg+xml,<?= rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#1d1b16"/><path d="M8 9h16M8 16h16M8 23h10" stroke="#f4efe3" stroke-width="3"/><rect x="21" y="20" width="5" height="5" fill="#b3321f"/></svg>') ?>">
 </head>
 <body class="<?= h($bodyClass) ?>">
@@ -99,12 +118,13 @@ function layout_start(string $title, string $active = '', array $opts = []): voi
       <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
       <span class="brand-text"><b><?= h(app_name()) ?></b><small><?= h(college_name()) ?></small></span>
     </a>
+    <button class="rail-collapse" type="button" data-collapse-rail aria-label="ยุบ/ขยายเมนู" title="ยุบ/ขยายเมนู"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     <nav class="rail-nav">
       <?php foreach ($nav as [$r, $ic, $label, $badge]): ?>
         <?php if ($r === '-'): ?>
           <div class="rail-sep"><?= h($label) ?></div>
         <?php else: ?>
-          <a href="<?= url($r) ?>" class="<?= $active === $r ? 'on' : '' ?>"><?= icon($ic) ?><span><?= h($label) ?></span><?php if ($badge): ?><em><?= (int) $badge ?></em><?php endif; ?></a>
+          <a href="<?= url($r) ?>" class="<?= $active === $r ? 'on' : '' ?>" title="<?= h($label) ?>"><?= icon($ic) ?><span><?= h($label) ?></span><?php if ($badge): ?><em><?= (int) $badge ?></em><?php endif; ?></a>
         <?php endif; ?>
       <?php endforeach; ?>
     </nav>
@@ -133,6 +153,7 @@ function layout_end(): void
 <?php if ($u): ?>
 </div>
 <?php endif; ?>
+<?php if ($u && function_exists('ai_widget_html')) { try { echo ai_widget_html(); } catch (Throwable $e) { } } ?>
 <script src="<?= asset('js/app.js') ?>"></script>
 </body>
 </html>

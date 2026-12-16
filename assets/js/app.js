@@ -11,6 +11,12 @@
     if (rail && rail.classList.contains('open') && !rail.contains(e.target) && !e.target.closest('[data-toggle-rail]')) rail.classList.remove('open');
   });
 
+  /* desktop rail: collapse to icons, remembered per browser */
+  $$('[data-collapse-rail]').forEach((b) => b.addEventListener('click', () => {
+    const mini = document.documentElement.classList.toggle('rail-mini');
+    try { localStorage.setItem('railMini', mini ? '1' : '0'); } catch (_) {}
+  }));
+
   /* confirmations */
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-confirm]');
@@ -110,6 +116,7 @@
     const q = inp.value.trim().toLowerCase(); const box = $(inp.dataset.filterList);
     $$('.upitem', box).forEach((it) => { it.hidden = q !== '' && !it.dataset.text.toLowerCase().includes(q); });
     $$('.upgroup', box).forEach((g) => { g.hidden = $$('.upitem', g).every((it) => it.hidden); });
+    $$('[data-filter-text]', box).forEach((it) => { it.hidden = q !== '' && !it.dataset.filterText.includes(q); });
   }));
   $$('[data-check-group]').forEach((c) => c.addEventListener('change', () => {
     $$('.upitem:not([hidden]) input[type=checkbox]', c.closest('fieldset')).forEach((i) => { i.checked = c.checked; });
@@ -239,5 +246,128 @@
     }
     setInterval(save, 30000);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') save(); });
+  })();
+
+  /* AI admin: a preset fills in the provider form */
+  $$('[data-ai-preset-form]').forEach((f) => $$('input[name=preset]', f).forEach((r) => r.addEventListener('change', () => {
+    const d = r.dataset; f.elements.name.value = d.name; f.elements.base_url.value = d.base; f.elements.auth_style.value = d.auth;
+    f.elements.is_external.checked = d.ext === '1'; const h = $('[data-preset-hint]', f); if (h) h.textContent = d.hint;
+  })));
+
+  /* ---------- AI assistant (floating button + chat panel) ---------- */
+  (function () {
+    const root = $('#ai'); if (!root) return;
+    const panel = $('.ai-panel', root), log = $('[data-ai-log]', root), input = $('[data-ai-input]', root);
+    const form = $('[data-ai-form]', root), sel = $('[data-ai-model]', root), extNote = $('[data-ai-ext]', root), mic = $('[data-ai-mic]', root);
+    const key = 'aiChat:' + root.dataset.uid;
+    const csrf = ($('meta[name="csrf-token"]') || {}).content || '';
+    let history = [];
+    try { history = JSON.parse(sessionStorage.getItem(key) || '[]'); } catch (_) { history = []; }
+    let busy = false;
+
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function md(t) {
+      const lines = esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').split('\n');
+      let html = '', list = false;
+      lines.forEach((l) => {
+        const m = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+        if (m) { if (!list) { html += '<ul>'; list = true; } html += '<li>' + m[1] + '</li>'; return; }
+        if (list) { html += '</ul>'; list = false; }
+        if (l.trim() !== '') html += '<p>' + l.replace(/^#+\s*/, '') + '</p>';
+      });
+      return html + (list ? '</ul>' : '');
+    }
+    function add(role, text, links, extra) {
+      const d = document.createElement('div'); d.className = 'ai-msg ' + (role === 'user' ? 'ai-me' : role === 'error' ? 'ai-err' : 'ai-bot');
+      d.innerHTML = role === 'user' ? '<p>' + esc(text).replace(/\n/g, '<br>') + '</p>' : md(text);
+      (links || []).forEach((l) => {
+        if (!/^index\.php\?r=[a-z_]/.test(l.url)) return;
+        const a = document.createElement('a'); a.className = 'ai-link'; a.href = l.url; a.textContent = '→ ' + (l.label || 'เปิด'); d.appendChild(a);
+      });
+      if (extra) d.appendChild(extra);
+      log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+    }
+    function save() { try { sessionStorage.setItem(key, JSON.stringify(history.slice(-30))); } catch (_) {} }
+    history.forEach((m) => add(m.role, m.content, m.links));
+
+    function syncModel() {
+      const o = sel && sel.selectedOptions[0];
+      if (extNote) extNote.hidden = !(o && o.dataset.ext === '1');
+    }
+    if (sel) {
+      try { const v = localStorage.getItem('aiModel'); if (v && $$('option', sel).some((o) => o.value === v)) sel.value = v; } catch (_) {}
+      sel.addEventListener('change', () => { try { localStorage.setItem('aiModel', sel.value); } catch (_) {} syncModel(); });
+      syncModel();
+    }
+    function toggle(open) {
+      const on = open === undefined ? panel.hidden : open;
+      panel.hidden = !on; root.classList.toggle('is-open', on);
+      if (on) { log.scrollTop = log.scrollHeight; setTimeout(() => input.focus(), 50); }
+    }
+    $$('[data-ai-toggle]', root).forEach((b) => b.addEventListener('click', () => toggle()));
+    if (location.hash === '#ai') toggle(true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
+    $('[data-ai-clear]', root).addEventListener('click', () => {
+      history = []; save(); $$('.ai-msg', log).slice(1).forEach((m) => m.remove()); input.focus();
+    });
+    $$('[data-ai-ask]', root).forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.aiAsk; send(); }));
+
+    const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; };
+    input.addEventListener('input', grow);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+    form.addEventListener('submit', (e) => { e.preventDefault(); send(); });
+
+    async function send() {
+      const text = input.value.trim(); if (!text || busy) return;
+      if (rec && listening) rec.stop();
+      busy = true; root.classList.add('is-busy');
+      history.push({ role: 'user', content: text }); save(); add('user', text);
+      input.value = ''; grow();
+      const wait = add('bot', ''); wait.classList.add('ai-wait'); wait.innerHTML = '<span></span><span></span><span></span>';
+      try {
+        const r = await fetch(root.dataset.endpoint, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+          body: JSON.stringify({ model: sel ? sel.value : 0, messages: history.map((m) => ({ role: m.role, content: m.content })) }),
+        });
+        let j = null; try { j = await r.json(); } catch (_) {}
+        wait.remove();
+        if (!j || !j.ok) {
+          add('error', (j && j.error) || ('เกิดข้อผิดพลาด (' + r.status + ')'));
+          history.pop(); save(); input.value = text; grow();
+        } else {
+          let extra = null;
+          if (j.changed && /[?&]r=respond\b/.test(location.search)) {
+            extra = document.createElement('button'); extra.type = 'button'; extra.className = 'ai-link'; extra.textContent = '↻ โหลดหน้านี้ใหม่เพื่อดูคำตอบที่บันทึก';
+            extra.addEventListener('click', () => location.reload());
+          }
+          history.push({ role: 'assistant', content: j.reply, links: j.links || [] }); save();
+          add('bot', j.reply, j.links, extra);
+        }
+      } catch (err) {
+        wait.remove(); add('error', 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); history.pop(); save(); input.value = text;
+      } finally { busy = false; root.classList.remove('is-busy'); input.focus(); }
+    }
+
+    /* speech → text, using the browser's own recogniser */
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec = null, listening = false, base = '';
+    if (SR && mic) {
+      mic.hidden = false;
+      rec = new SR(); rec.lang = 'th-TH'; rec.interimResults = true; rec.continuous = true;
+      rec.onresult = (e) => {
+        let fin = '', interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else interim += t; }
+        if (fin) base = (base + ' ' + fin).trim();
+        input.value = (base + ' ' + interim).trim(); grow();
+      };
+      rec.onend = () => { listening = false; mic.classList.remove('on'); mic.title = 'พูดแทนพิมพ์'; };
+      rec.onerror = (e) => { if (e.error === 'not-allowed') add('error', 'เบราว์เซอร์ไม่อนุญาตให้ใช้ไมโครโฟน — อนุญาตที่ไอคอนแม่กุญแจบนแถบที่อยู่'); };
+      mic.addEventListener('click', () => {
+        if (listening) { rec.stop(); return; }
+        base = input.value.trim();
+        try { rec.start(); listening = true; mic.classList.add('on'); mic.title = 'กำลังฟัง… กดอีกครั้งเพื่อหยุด'; } catch (_) {}
+      });
+    }
   })();
 })();

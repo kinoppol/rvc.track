@@ -15,6 +15,7 @@ require __DIR__ . '/src/students.php';
 require __DIR__ . '/src/indicators.php';
 require __DIR__ . '/src/ic.php';
 require __DIR__ . '/src/oa.php';
+require __DIR__ . '/src/ai.php';
 
 session_boot();
 header('X-Content-Type-Options: nosniff');
@@ -29,6 +30,11 @@ if (!preg_match('/^[a-z][a-z0-9_]*$/', $route) || !is_file(__DIR__ . '/pages/' .
 
 if (is_post() && !csrf_verify()) {
     http_response_code(419);
+    if ($route === 'ai_chat') {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'error' => 'หน้านี้เปิดไว้นานเกินไป — โหลดหน้าใหม่แล้วลองอีกครั้ง'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     flash('error', 'แบบฟอร์มหมดอายุ กรุณาลองอีกครั้ง');
     redirect_back();
 }

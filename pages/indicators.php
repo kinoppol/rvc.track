@@ -17,23 +17,23 @@ $nov = sprintf('%04d-11-10', $y - 543);
 
 /** Dashboard presets: [label, key, params, hint] */
 $presets = [
-    ['ผู้เรียนทั้งหมด ณ 10 มิ.ย. ' . $y, 'snapshot', ['date' => $jun]],
-    ['ปวช. ณ 10 มิ.ย. ' . $y, 'snapshot', ['date' => $jun, 'level' => 'ปวช.']],
-    ['ปวส. ณ 10 มิ.ย. ' . $y, 'snapshot', ['date' => $jun, 'level' => 'ปวส.']],
-    ['ผู้เรียนทั้งหมด ณ 10 พ.ย. ' . $y, 'snapshot', ['date' => $nov]],
-    ['รับเข้า ปีการศึกษา ' . $y . ' (ณ 10 มิ.ย.)', 'new_entrants', ['year' => $y, 'date' => $jun]],
-    ['ทวิภาคี ณ 10 มิ.ย. ' . $y, 'snapshot', ['date' => $jun, 'system' => 'ทวิภาคี']],
-    ['ทวิศึกษา ณ 10 มิ.ย. ' . $y, 'snapshot', ['date' => $jun, 'system' => 'ทวิศึกษา']],
-    ['ผู้เรียน ปวช. ได้รับเรียนฟรี ณ 10 มิ.ย.', 'free15', ['date' => $jun]],
-    ['ผู้สำเร็จการศึกษา ปีการศึกษา ' . $y, 'graduates', ['year' => $y]],
-    ['อัตราสำเร็จรุ่น ปวช. (%)', 'cohort_rate', ['year' => $y, 'level' => 'ปวช.']],
-    ['อัตราสำเร็จรุ่น ปวส. (%)', 'cohort_rate', ['year' => $y, 'level' => 'ปวส.']],
-    ['ออกกลางคัน ปีการศึกษา ' . $y, 'dropouts', ['year' => $y]],
-    ['กลับเข้าสู่ระบบ ปีการศึกษา ' . $y, 'returned', ['year' => $y]],
-    ['ผู้เรียนพิการ ณ 10 มิ.ย.', 'disabled', ['date' => $jun]],
-    ['กลุ่มเสี่ยง GPAX < 2.00', 'gpax_risk', ['year' => $y]],
-    ['ผู้สอบมาตรฐานวิชาชีพ ' . $y, 'std_exam', ['year' => $y]],
-    ['  └ สาขา S-curve', 'std_exam', ['year' => $y, 'scurve' => 1]],
+    ['ผู้เรียนทั้งหมด ณ 10 มิ.ย. ' . $y, 'snapshot', ['date' => $jun], 'st-group', 'blue'],
+    ['ปวช. ณ 10 มิ.ย. ' . $y, 'snapshot', ['date' => $jun, 'level' => 'ปวช.'], 'st-backpack', 'blue'],
+    ['ปวส. ณ 10 มิ.ย. ' . $y, 'snapshot', ['date' => $jun, 'level' => 'ปวส.'], 'st-book', 'violet'],
+    ['ผู้เรียนทั้งหมด ณ 10 พ.ย. ' . $y, 'snapshot', ['date' => $nov], 'st-calendar', 'blue'],
+    ['รับเข้า ปีการศึกษา ' . $y . ' (ณ 10 มิ.ย.)', 'new_entrants', ['year' => $y, 'date' => $jun], 'st-user-plus', 'green'],
+    ['ทวิภาคี ณ 10 มิ.ย. ' . $y, 'snapshot', ['date' => $jun, 'system' => 'ทวิภาคี'], 'st-briefcase', 'violet'],
+    ['ทวิศึกษา ณ 10 มิ.ย. ' . $y, 'snapshot', ['date' => $jun, 'system' => 'ทวิศึกษา'], 'st-link', 'violet'],
+    ['ผู้เรียน ปวช. ได้รับเรียนฟรี ณ 10 มิ.ย.', 'free15', ['date' => $jun], 'st-gift', 'green'],
+    ['ผู้สำเร็จการศึกษา ปีการศึกษา ' . $y, 'graduates', ['year' => $y], 'st-cap', 'green'],
+    ['อัตราสำเร็จรุ่น ปวช. (%)', 'cohort_rate', ['year' => $y, 'level' => 'ปวช.'], 'st-target', 'green'],
+    ['อัตราสำเร็จรุ่น ปวส. (%)', 'cohort_rate', ['year' => $y, 'level' => 'ปวส.'], 'st-target', 'green'],
+    ['ออกกลางคัน ปีการศึกษา ' . $y, 'dropouts', ['year' => $y], 'st-user-minus', 'red'],
+    ['กลับเข้าสู่ระบบ ปีการศึกษา ' . $y, 'returned', ['year' => $y], 'st-undo', 'green'],
+    ['ผู้เรียนพิการ ณ 10 มิ.ย.', 'disabled', ['date' => $jun], 'st-access', 'blue'],
+    ['กลุ่มเสี่ยง GPAX < 2.00', 'gpax_risk', ['year' => $y], 'st-trend-down', 'amber'],
+    ['ผู้สอบมาตรฐานวิชาชีพ ' . $y, 'std_exam', ['year' => $y], 'st-badge', 'amber'],
+    ['  └ สาขา S-curve', 'std_exam', ['year' => $y, 'scurve' => 1], 'st-rocket', 'amber'],
 ];
 
 layout_start('ตัวชี้วัดอัตโนมัติ', 'indicators');
@@ -125,8 +125,9 @@ if (!$active): ?>
 
 <p class="muted">ตัวเลขทุกช่องคำนวณจากข้อมูลนักเรียนชุดที่ใช้งานอยู่ตามกฎของ สอศ. (วันเก็บข้อมูล 10 มิ.ย. / 10 พ.ย., ชั้นปีคิดจากปีที่เข้าเรียน, ตัดระเบียนผู้เข้าเรียนที่เปลี่ยนสภาพ) — กดตัวเลขเพื่อดูเงื่อนไขและรายละเอียด</p>
 <section class="figures figures-ind">
-  <?php foreach ($presets as [$label, $k, $ip]): $r = indicator_compute($k, $ip); ?>
-    <a class="figure <?= $r['error'] ? 'figure-warn' : '' ?>" href="<?= url('indicators', ['k' => $k, 'ip' => $ip, 'y' => $y]) ?>#detail" title="<?= h($r['desc']) ?>">
+  <?php foreach ($presets as [$label, $k, $ip, $ic, $tone]): $r = indicator_compute($k, $ip); ?>
+    <a class="figure fig-<?= $r['error'] ? 'red' : $tone ?>" href="<?= url('indicators', ['k' => $k, 'ip' => $ip, 'y' => $y]) ?>#detail" title="<?= h($r['desc']) ?>">
+      <span class="fig-ic"><?= icon($ic, 24) ?></span>
       <b><?= $r['value'] === null ? '—' : h(num($r['value'], 2)) ?></b><span><?= h($label) ?></span></a>
   <?php endforeach; ?>
 </section>
