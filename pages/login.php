@@ -5,9 +5,12 @@ if (current_user()) {
     redirect('home');
 }
 
+$mode = login_mode();
+$adminDoor = $mode === 'sso' && (input('admin') === '1' || (string) ($_POST['admin'] ?? '') === '1');
+$showPassword = $mode !== 'sso' || $adminDoor;
 $error = '';
 $username = '';
-if (is_post()) {
+if (is_post() && $showPassword) {
     $username = (string) input('username');
     $result = attempt_login($username, (string) ($_POST['password'] ?? ''));
     if (is_array($result)) {
@@ -58,14 +61,26 @@ layout_start('เข้าสู่ระบบ', '', ['body_class' => 'page-log
         <div class="login-target"><?= icon('pen', 16) ?><div><small>เข้าสู่ระบบเพื่อตอบแบบฟอร์ม</small><b><?= h($linkReq['title']) ?></b></div></div>
       <?php endif; ?>
       <?php if ($error): ?><div class="flash flash-error"><?= h($error) ?></div><?php endif; ?>
-      <label class="field"><span>ชื่อผู้ใช้</span><input class="input" name="username" value="<?= h($username) ?>" required autofocus autocomplete="username"></label>
-      <label class="field"><span>รหัสผ่าน</span><input class="input" type="password" name="password" required autocomplete="current-password"></label>
-      <button class="btn btn-primary btn-block" type="submit">เข้าสู่ระบบ</button>
-      <?php if (oa_enabled()): ?>
-        <div class="or-sep"><span>หรือ</span></div>
-        <a class="btn btn-block btn-sso" href="auth/start.php"><span class="sso-mark" aria-hidden="true">R1</span> ลงชื่อเข้าใช้ผ่านระบบ RVC-ONE</a>
+      <?php if ($adminDoor): ?>
+        <div class="admin-door"><?= icon('key', 16) ?><div><b>ทางเข้าสำหรับผู้ดูแลระบบ</b><small>ใช้เมื่อ RVC-ONE มีปัญหา — รับเฉพาะบัญชีผู้ดูแลระบบ</small></div></div>
       <?php endif; ?>
-      <p class="hint">ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบเพื่อตั้งรหัสใหม่</p>
+      <?php if ($mode !== 'password' && !$adminDoor): ?>
+        <a class="btn btn-block btn-sso<?= $mode === 'sso' ? ' btn-sso-main' : '' ?>" href="auth/start.php"><span class="sso-mark" aria-hidden="true">R1</span> ลงชื่อเข้าใช้ผ่านระบบ RVC-ONE</a>
+        <?php if ($mode === 'both'): ?><div class="or-sep"><span>หรือใช้ชื่อผู้ใช้ของระบบนี้</span></div><?php endif; ?>
+      <?php endif; ?>
+      <?php if ($showPassword): ?>
+        <?php if ($adminDoor): ?><input type="hidden" name="admin" value="1"><?php endif; ?>
+        <label class="field"><span>ชื่อผู้ใช้</span><input class="input" name="username" value="<?= h($username) ?>" required <?= $mode === 'both' ? '' : 'autofocus' ?> autocomplete="username"></label>
+        <label class="field"><span>รหัสผ่าน</span><input class="input" type="password" name="password" required autocomplete="current-password"></label>
+        <button class="btn <?= $mode === 'both' ? '' : 'btn-primary ' ?>btn-block" type="submit">เข้าสู่ระบบ</button>
+      <?php endif; ?>
+      <?php if ($mode === 'sso' && !$adminDoor): ?>
+        <p class="hint">ใช้บัญชี RVC-ONE ของวิทยาลัย (รหัสผ่าน + OTP) · <a class="admin-link" href="<?= h(url('login', ['admin' => 1])) ?>">ผู้ดูแลระบบเข้าด้วยรหัสผ่าน</a></p>
+      <?php elseif ($adminDoor): ?>
+        <p class="hint"><a href="<?= h(url('login')) ?>">← กลับไปเข้าสู่ระบบผ่าน RVC-ONE</a></p>
+      <?php else: ?>
+        <p class="hint">ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบเพื่อตั้งรหัสใหม่</p>
+      <?php endif; ?>
     </form>
   </section>
 </div>

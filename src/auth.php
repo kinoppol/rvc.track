@@ -98,6 +98,10 @@ function attempt_login(string $username, string $password): array|string
         q('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?', [$lock ? 0 : $fails, $lock, $u['id']]);
         return 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
     }
+    if (function_exists('password_login_allowed') && !password_login_allowed($u)) {
+        q('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?', [$u['id']]);
+        return 'ระบบนี้เข้าสู่ระบบผ่าน RVC-ONE เท่านั้น — กดปุ่ม «ลงชื่อเข้าใช้ผ่านระบบ RVC-ONE»';
+    }
     if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) {
         q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $u['id']]);
     }

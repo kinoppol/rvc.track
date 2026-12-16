@@ -1005,6 +1005,19 @@ body.is-busy { overflow: hidden; }
 .btn-sso { background: #fff; border: 1.5px solid var(--indigo); color: #1f4fcc; gap: 10px; padding: 11px 16px; }
 .btn-sso:hover { background: var(--indigo-tint); border-color: var(--indigo); color: #1f4fcc; }
 .sso-mark { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--grad-cool); color: #fff; font: 700 11px/1 var(--mono); }
+.btn-sso-main { background: var(--grad); border-color: transparent; color: #fff; }
+.btn-sso-main:hover { background: var(--grad); border-color: transparent; color: #fff; filter: brightness(1.05); }
+.btn-sso-main .sso-mark { background: #fff; color: #e8355f; }
+.admin-link { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.admin-door { display: flex; gap: 10px; align-items: center; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: #fff6e0; color: #7a4d00; border: 1px solid #f3d38a; }
+.admin-door b { display: block; } .admin-door small { color: #8a6418; }
+.login-modes { display: grid; gap: 10px; }
+.mode-opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1.5px solid var(--rule); border-radius: 12px; cursor: pointer; }
+.mode-opt input { margin-top: 4px; accent-color: #e8355f; }
+.mode-opt b { display: block; } .mode-opt small { color: var(--muted); }
+.mode-opt.is-on { border-color: #e8355f; background: #fff3f5; }
+.mode-opt.is-off { opacity: .55; cursor: not-allowed; }
+.admin-door-box { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: #fffaf0; border: 1px dashed #f3d38a; }
 .secret-form { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--rule-strong); display: grid; gap: 8px; }
 .chip-oa { background: var(--indigo-tint); border-color: #b7cbff; color: #1f4fcc; }
 

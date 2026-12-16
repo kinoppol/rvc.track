@@ -84,6 +84,7 @@ storage/uploads/     ไฟล์หลักฐาน (เปิดตรงจ
 - ค่าอื่นมีค่าเริ่มต้นในโค้ด (`src/oa.php`) เปลี่ยนได้ใน `config/config.php` ที่ `'oa' => [...]`: `base`, `client_id`, `redirect_uri`, `sync_type` (staff/student/all), `login_types`, `auto_create`
 - **SSO**: ปุ่ม “ลงชื่อเข้าใช้ผ่านระบบ RVC-ONE” ในหน้าเข้าสู่ระบบ → `auth/start.php` → RVC-ONE → `auth/callback.php` (ต้องตรงกับ redirect_uri ที่ลงทะเบียน: `https://track.rvc.ac.th/web/auth/callback.php`) ตรวจ state และ verify โทเคนกับ RVC-ONE ฝั่ง server ทุกครั้ง ใส่ `…/auth/start.php` ในช่อง “URL เริ่ม SSO ของแอป” ของ RVC-ONE เพื่อให้ไทล์ใน Workspace เข้าได้คลิกเดียว
 - **ซิงค์รายชื่อ**: ปุ่ม “ซิงค์ส่วนที่เปลี่ยน” / “ซิงค์ทั้งหมดใหม่” หรือคำสั่ง `php bin/oa-sync.php [--full]` สำหรับ Task Scheduler/cron จับคู่ผู้ใช้ด้วย `users.oa_user_id` (= user.id ของ RVC-ONE) ระงับบัญชีเมื่อ RVC-ONE แจ้ง suspended และเลื่อนจุดเริ่มรอบถัดไป (server_time) เมื่อครบทุกหน้าเท่านั้น
+- **วิธีเข้าสู่ระบบ** (หน้า RVC-ONE): เลือกได้ 3 แบบ — RVC-ONE และชื่อผู้ใช้/รหัสผ่าน (ค่าเริ่มต้น) · ชื่อผู้ใช้และรหัสผ่านเท่านั้น · RVC-ONE เท่านั้น ถ้าการเชื่อมต่อ RVC-ONE ยังไม่พร้อม (ไม่มี client_secret) ระบบจะใช้รหัสผ่านไปก่อนเสมอ ในโหมด RVC-ONE เท่านั้น ผู้ดูแลระบบยังเข้าด้วยรหัสผ่านได้ทางลิงก์สำรอง `index.php?r=login&admin=1` (รับเฉพาะบัญชีบทบาท admin) เผื่อ RVC-ONE มีปัญหา
 - เก็บเฉพาะชื่อ แผนก ประเภท สถานะ ชื่อผู้ใช้ และอีเมล — ไม่เก็บเลขบัตรประชาชน เบอร์โทร หรือวันเกิด ไม่บันทึก secret หรือโทเคนลง log
 
 ## อัปเดตระบบจากหน้าเว็บ

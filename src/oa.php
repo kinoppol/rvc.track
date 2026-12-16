@@ -48,6 +48,39 @@ function oa_enabled(): bool
     return $c['client_id'] !== '' && $c['client_secret'] !== '';
 }
 
+/**
+ * Which sign-in methods are open: 'both' (RVC-ONE + password), 'password' (password only)
+ * or 'sso' (RVC-ONE only; admins can still use a password via the break-glass link).
+ * Without a working RVC-ONE connection it is always 'password', so nobody is locked out.
+ */
+const LOGIN_MODES = [
+    'both'     => 'RVC-ONE และชื่อผู้ใช้/รหัสผ่าน',
+    'password' => 'ชื่อผู้ใช้และรหัสผ่านเท่านั้น',
+    'sso'      => 'RVC-ONE เท่านั้น',
+];
+
+function login_mode_setting(): string
+{
+    $m = (string) setting('login_mode', 'both');
+    return isset(LOGIN_MODES[$m]) ? $m : 'both';
+}
+
+function login_mode(): string
+{
+    return oa_enabled() ? login_mode_setting() : 'password';
+}
+
+function sso_allowed(): bool
+{
+    return login_mode() !== 'password';
+}
+
+/** May this account sign in with a password under the current mode? Admins always may (break-glass). */
+function password_login_allowed(array $u): bool
+{
+    return login_mode() !== 'sso' || $u['role'] === 'admin';
+}
+
 function oa_endpoint(string $which): string
 {
     $c = oa_config();
@@ -378,6 +411,9 @@ function oa_save_secret(string $secret): bool
 function oa_login_user(array $oaUser): array|string
 {
     $c = oa_config();
+    if (!sso_allowed()) {
+        return 'ผู้ดูแลระบบปิดการเข้าสู่ระบบผ่าน RVC-ONE ไว้ — ใช้ชื่อผู้ใช้และรหัสผ่านของระบบนี้';
+    }
     $type = (string) ($oaUser['user_type'] ?? '');
     if ($type !== '' && !in_array($type, (array) $c['login_types'], true)) {
         return 'บัญชีประเภทนี้ (' . $type . ') ยังไม่ได้รับอนุญาตให้ใช้ระบบนี้';

@@ -18,6 +18,22 @@ if (is_post()) {
         }
         redirect('oa');
     }
+    if ($action === 'mode') {
+        $m = (string) input('login_mode');
+        if (!isset(LOGIN_MODES[$m])) {
+            flash('error', 'เลือกวิธีเข้าสู่ระบบไม่ถูกต้อง');
+        } elseif ($m !== 'password' && !oa_enabled()) {
+            flash('error', 'ต้องใส่ client_secret ให้การเชื่อมต่อ RVC-ONE พร้อมใช้ก่อน จึงจะเปิดการเข้าสู่ระบบผ่าน RVC-ONE ได้');
+        } elseif ($m === 'sso' && (int) q_val("SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1") < 1) {
+            flash('error', 'ต้องมีบัญชีผู้ดูแลระบบที่ใช้งานอยู่อย่างน้อย 1 บัญชี ก่อนตั้งเป็น RVC-ONE เท่านั้น');
+        } else {
+            $old = login_mode_setting();
+            setting_set('login_mode', $m);
+            audit('settings.login_mode', 'settings', null, ['from' => $old, 'to' => $m]);
+            flash('ok', 'ตั้งวิธีเข้าสู่ระบบเป็น «' . LOGIN_MODES[$m] . '» แล้ว' . ($m === 'sso' ? ' — ผู้ดูแลระบบยังเข้าด้วยรหัสผ่านได้ทางลิงก์สำรองในหน้าเข้าสู่ระบบ' : ''));
+        }
+        redirect('oa');
+    }
     if ($action === 'sync' || $action === 'full') {
         @set_time_limit(600);
         session_write_close();
@@ -34,6 +50,9 @@ if (is_post()) {
 
 $c = oa_config();
 $enabled = oa_enabled();
+$modeSet = login_mode_setting();
+$modeNow = login_mode();
+$adminDoorUrl = app_base_url() . '/' . url('login', ['admin' => 1]);
 $secretFromEnv = is_string(getenv('OA_CLIENT_SECRET')) && getenv('OA_CLIENT_SECRET') !== '';
 $last = json_arr(setting('oa_sync_last'));
 $since = setting('oa_sync_since');
@@ -88,6 +107,32 @@ page_head('RVC-ONE', 'เข้าสู่ระบบด้วยบัญช�
     <p class="small">ผู้ใช้ที่เข้าสู่ระบบด้วย RVC-ONE ครั้งแรกจะได้บัญชีบทบาท “บุคลากรผู้ให้ข้อมูล” อัตโนมัติ ผู้ดูแลเปลี่ยนบทบาทได้ที่หน้าผู้ใช้งาน บัญชีเดิมที่ชื่อผู้ใช้ตรงกับ RVC-ONE (ยกเว้นผู้ดูแลระบบ) จะถูกจับคู่ให้เอง</p>
   </section>
 </div>
+
+<section class="block">
+  <div class="block-head"><h2 class="h2"><?= icon('key') ?> วิธีเข้าสู่ระบบ</h2>
+    <span class="chip <?= $modeNow === 'password' ? '' : 'chip-oa' ?>">ใช้อยู่ตอนนี้: <?= h(LOGIN_MODES[$modeNow]) ?></span></div>
+  <form method="post" class="card card-pad login-modes">
+    <?= csrf_field() ?><input type="hidden" name="action" value="mode">
+    <?php foreach ([
+        'both' => ['แสดงปุ่ม RVC-ONE และช่องชื่อผู้ใช้/รหัสผ่านคู่กัน ทุกคนเลือกได้', true],
+        'password' => ['ซ่อนปุ่ม RVC-ONE และไม่รับการเข้าจาก RVC-ONE (รวมถึงไทล์ใน Workspace)', true],
+        'sso' => ['บุคลากรเข้าผ่าน RVC-ONE ได้ทางเดียว · ผู้ดูแลระบบยังเข้าด้วยรหัสผ่านได้ทางลิงก์สำรอง เผื่อ RVC-ONE มีปัญหา', false],
+    ] as $m => [$desc, $_]): $off = $m !== 'password' && !$enabled; ?>
+      <label class="mode-opt<?= $modeSet === $m ? ' is-on' : '' ?><?= $off ? ' is-off' : '' ?>">
+        <input type="radio" name="login_mode" value="<?= $m ?>" <?= $modeSet === $m ? 'checked' : '' ?> <?= $off ? 'disabled' : '' ?>>
+        <span><b><?= h(LOGIN_MODES[$m]) ?></b><small><?= h($desc) ?><?= $off ? ' — ต้องตั้งค่า client_secret ก่อน' : '' ?></small></span>
+      </label>
+    <?php endforeach; ?>
+    <?php if (!$enabled && $modeSet !== 'password'): ?>
+      <p class="hint warn-text">การเชื่อมต่อ RVC-ONE ยังไม่พร้อม ระบบจึงใช้ชื่อผู้ใช้/รหัสผ่านไปก่อน เพื่อไม่ให้ใครเข้าระบบไม่ได้</p>
+    <?php endif; ?>
+    <div class="admin-door-box">
+      <div><b>ลิงก์สำรองสำหรับผู้ดูแลระบบ</b> <small class="muted">เก็บไว้ใช้เมื่อ RVC-ONE ล่ม · รับเฉพาะบัญชีบทบาทผู้ดูแลระบบ · ใช้ได้ทุกโหมด</small></div>
+      <div class="sharelink"><input class="input input-sm mono" id="admindoor" value="<?= h($adminDoorUrl) ?>" readonly onclick="this.select()"><button class="btn btn-sm" type="button" data-copy="#admindoor"><?= icon('copy', 15) ?> คัดลอก</button></div>
+    </div>
+    <div><button class="btn btn-primary btn-sm" type="submit" data-confirm="เปลี่ยนวิธีเข้าสู่ระบบ? ผู้ที่เข้าระบบอยู่แล้วจะไม่ถูกออกจากระบบ"><?= icon('check', 16) ?> บันทึกวิธีเข้าสู่ระบบ</button></div>
+  </form>
+</section>
 
 <section class="block">
   <div class="block-head"><h2 class="h2"><?= icon('repeat') ?> ซิงค์รายชื่อผู้ใช้</h2>
