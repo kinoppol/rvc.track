@@ -245,8 +245,8 @@ if (is_post() && !csrf_verify()) {
                 if (!preg_match('/^[a-z0-9._\-]{3,64}$/', $username)) {
                     throw new RuntimeException('ชื่อผู้ใช้ต้องเป็น a-z 0-9 . _ - ยาว 3–64 ตัว');
                 }
-                if (mb_strlen($pw) < 10 || !preg_match('/[A-Za-z]/', $pw) || !preg_match('/\d/', $pw)) {
-                    throw new RuntimeException('รหัสผ่านผู้ดูแลต้องยาวอย่างน้อย 10 ตัว มีทั้งตัวอักษรและตัวเลข');
+                if (mb_strlen($pw) < 8 || !preg_match('/[A-Za-z]/', $pw) || !preg_match('/\d/', $pw)) {
+                    throw new RuntimeException('รหัสผ่านผู้ดูแลต้องยาวอย่างน้อย 8 ตัว มีทั้งตัวอักษรและตัวเลข');
                 }
                 if ($pw !== (string) ($_POST['password2'] ?? '')) {
                     throw new RuntimeException('ยืนยันรหัสผ่านไม่ตรงกัน');
@@ -402,8 +402,8 @@ $cur = array_search($step, $order, true);
         <label class="field span-2"><span>ชื่อ-สกุลผู้ดูแล</span><input class="input" name="full_name" placeholder="เช่น นายนพพล อินศร"></label>
         <label class="field"><span>ชื่อผู้ใช้ (a-z 0-9)</span><input class="input mono" name="username" value="admin" autocomplete="off"></label>
         <span class="field hint">ถ้าตั้งชื่อซ้ำกับบัญชีเดิม จะเป็นการรีเซ็ตรหัสผ่านของบัญชีนั้น</span>
-        <label class="field"><span>รหัสผ่าน (≥ 10 ตัว มีตัวอักษรและตัวเลข)</span><input class="input" type="password" name="password" autocomplete="new-password" minlength="10"></label>
-        <label class="field"><span>ยืนยันรหัสผ่าน</span><input class="input" type="password" name="password2" autocomplete="new-password" minlength="10"></label>
+        <label class="field"><span>รหัสผ่าน (≥ 8 ตัว มีตัวอักษรและตัวเลข)</span><input class="input" type="password" name="password" autocomplete="new-password" minlength="8"></label>
+        <label class="field"><span>ยืนยันรหัสผ่าน</span><input class="input" type="password" name="password2" autocomplete="new-password" minlength="8"></label>
       </div>
       <?php if (!$hasSample): ?><label class="check span-2"><input type="checkbox" name="sample" value="1" <?= $installed ? '' : 'checked' ?>> สร้างคำขอตัวอย่าง “แบบสำรวจครุภัณฑ์คอมพิวเตอร์” เพื่อศึกษาวิธีใช้</label><?php endif; ?>
       <div class="span-2 btn-row"><button class="btn btn-primary">บันทึกและเสร็จสิ้น →</button></div>
