@@ -1217,6 +1217,26 @@ body.is-busy { overflow: hidden; }
 .section-tabs a .ic { color: var(--muted); }
 .section-tabs a.on .ic { color: var(--brick); }
 
+/* ---------- clickable stat tiles: "ดูที่มา" cue + filter note + jump target ---------- */
+.figures a.figure { position: relative; cursor: pointer; padding-bottom: 32px; }
+a.figure::after {
+  content: "ดูที่มา →"; position: absolute; right: 18px; bottom: 10px;
+  font-size: 12px; font-weight: 600; color: var(--ink-3, #8a8fa3);
+  opacity: .0; transform: translateX(-4px); transition: opacity .15s, transform .15s;
+}
+a.figure:hover::after, a.figure:focus-visible::after { opacity: 1; transform: none; color: var(--accent, #e8355f); }
+a.figure:focus-visible { outline: 3px solid rgba(232, 53, 95, .35); outline-offset: 2px; }
+@media (hover: none) { a.figure::after { opacity: .7; transform: none; } }
+.filter-note {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: -6px 0 20px; padding: 10px 14px; border-radius: 12px;
+  background: #eef3ff; color: #1f3fae; border: 1px solid #d5e0ff; font-size: 14px;
+}
+.filter-note svg { flex: none; }
+.filter-note .link { margin-left: auto; font-weight: 600; }
+.jump-flash { animation: jump-flash 1.6s ease-out; border-radius: 14px; }
+@keyframes jump-flash { 0%, 30% { box-shadow: 0 0 0 4px rgba(47, 107, 255, .35); } 100% { box-shadow: 0 0 0 4px rgba(47, 107, 255, 0); } }
+
 /* ---------- page-change skeleton ---------- */
 main.main.is-loading > :not(.page-skeleton) { display: none !important; }
 main.main.is-loading.sk-keep-tabs > .section-tabs { display: flex !important; }

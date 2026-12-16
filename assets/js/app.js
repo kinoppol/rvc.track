@@ -150,6 +150,26 @@
     c.addEventListener('change', apply); apply();
   });
 
+  /* stat tiles that point inside the page (#id): open a closed <details> there and flash it */
+  (function () {
+    function go(hash) {
+      if (!hash || hash.length < 2 || hash === "#ai") return;
+      let el; try { el = document.querySelector(hash); } catch (_) { return; }
+      if (!el) return;
+      if (el.tagName === 'DETAILS') el.open = true;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.remove('jump-flash'); void el.offsetWidth; el.classList.add('jump-flash');
+    }
+    document.addEventListener('click', function (e) {
+      const a = e.target.closest && e.target.closest('a.figure[href^="#"]');
+      if (!a) return;
+      e.preventDefault();
+      history.replaceState(null, '', a.getAttribute('href'));
+      go(a.getAttribute('href'));
+    });
+    if (location.hash) setTimeout(function () { go(location.hash); }, 60);
+  })();
+
   /* page-change skeleton: while the next page loads, the content area shows
      grey placeholder blocks instead of the old page. Only for normal in-app
      navigation; downloads, new tabs, prints and POST forms are left alone. */

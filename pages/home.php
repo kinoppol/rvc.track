@@ -59,10 +59,10 @@ page_head($greet . ' ' . $me['full_name'], thai_date(date('Y-m-d')) . ' · ป�
         WHERE e.kind IN ('submitted','returned','accepted','comment') ORDER BY e.id DESC LIMIT 8");
 ?>
 <section class="figures">
-  <div class="figure fig-blue"><?= fig_ic('st-folder') ?><b><?= count(array_filter($open, static fn ($r) => $r['status'] === 'open')) ?></b><span>คำขอที่เปิดรับข้อมูล</span></div>
+  <a class="figure fig-blue" href="<?= url('requests', ['status' => 'open']) ?>"><?= fig_ic('st-folder') ?><b><?= count(array_filter($open, static fn ($r) => $r['status'] === 'open')) ?></b><span>คำขอที่เปิดรับข้อมูล</span></a>
   <a class="figure fig-violet <?= $awaiting ? 'figure-hot' : '' ?>" href="<?= url('requests', ['filter' => 'awaiting']) ?>"><?= fig_ic('st-inbox-check') ?><b><?= $awaiting ?></b><span>ชิ้นงานส่งแล้ว รอตรวจรับ</span></a>
-  <div class="figure fig-amber <?= $overdue ? 'figure-warn' : '' ?>"><?= fig_ic('st-clock-alert') ?><b><?= $overdue ?></b><span>ชิ้นงานเลยกำหนดส่ง</span></div>
-  <div class="figure fig-green"><?= fig_ic('st-send-check') ?><b><?= $sentYear ?></b><span>เรื่องที่ส่ง สอศ. แล้วในปีงบนี้</span></div>
+  <a class="figure fig-amber <?= $overdue ? 'figure-warn' : '' ?>" href="<?= url('requests', ['filter' => 'overdue']) ?>"><?= fig_ic('st-clock-alert') ?><b><?= $overdue ?></b><span>ชิ้นงานเลยกำหนดส่ง</span></a>
+  <a class="figure fig-green" href="<?= url('requests', ['status' => 'sent', 'year' => current_fiscal_year_be()]) ?>"><?= fig_ic('st-send-check') ?><b><?= $sentYear ?></b><span>เรื่องที่ส่ง สอศ. แล้วในปีงบนี้</span></a>
 </section>
 
 <section class="block">

@@ -103,9 +103,22 @@ $edit = $editId ? q_one('SELECT * FROM users WHERE id = ?', [$editId]) : null;
 $search = (string) input('q');
 $params = [];
 $sql = 'SELECT u.*, d.name AS dept, (SELECT COUNT(*) FROM assignments a WHERE a.user_id = u.id) AS tasks FROM users u LEFT JOIN departments d ON d.id = u.department_id';
+$oaFilter = (string) input('oa');
+$oaFilters = ['linked' => 'เชื่อมกับ RVC-ONE', 'suspended' => 'ถูกระงับตาม RVC-ONE', 'local' => 'บัญชีในระบบนี้อย่างเดียว'];
+$conds = [];
 if ($search !== '') {
-    $sql .= ' WHERE u.full_name LIKE ? OR u.username LIKE ? OR d.name LIKE ?';
+    $conds[] = '(u.full_name LIKE ? OR u.username LIKE ? OR d.name LIKE ?)';
     $params = ["%$search%", "%$search%", "%$search%"];
+}
+if ($oaFilter === 'linked') {
+    $conds[] = 'u.oa_user_id IS NOT NULL';
+} elseif ($oaFilter === 'suspended') {
+    $conds[] = 'u.oa_user_id IS NOT NULL AND u.is_active = 0';
+} elseif ($oaFilter === 'local') {
+    $conds[] = 'u.oa_user_id IS NULL';
+}
+if ($conds) {
+    $sql .= ' WHERE ' . implode(' AND ', $conds);
 }
 $users = q_all($sql . ' ORDER BY u.is_active DESC, d.name, u.full_name', $params);
 
@@ -121,7 +134,10 @@ if ($created): ?>
 <?php endif; ?>
 
 <form class="filters" method="get"><input type="hidden" name="r" value="users">
-  <label class="search"><?= icon('search', 16) ?><input class="input" name="q" value="<?= h($search) ?>" placeholder="ค้นหาชื่อ ชื่อผู้ใช้ หรือสังกัด"></label><button class="btn">ค้นหา</button></form>
+  <label class="search"><?= icon('search', 16) ?><input class="input" name="q" value="<?= h($search) ?>" placeholder="ค้นหาชื่อ ชื่อผู้ใช้ หรือสังกัด"></label><?php if (isset($oaFilters[$oaFilter])): ?><input type="hidden" name="oa" value="<?= h($oaFilter) ?>"><?php endif; ?><button class="btn">ค้นหา</button></form>
+<?php if (isset($oaFilters[$oaFilter])): ?>
+  <div class="filter-note"><?= icon('search', 16) ?><span>แสดงเฉพาะ: <?= h($oaFilters[$oaFilter]) ?> — <?= count($users) ?> คน</span><a class="link" href="<?= url('users') ?>">ดูทั้งหมด</a></div>
+<?php endif; ?>
 
 <div class="tbl-wrap">
 <table class="grid">

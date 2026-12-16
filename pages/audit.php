@@ -18,6 +18,9 @@ page_head('บันทึกการใช้งาน', 'ร่องรอ�
 <form class="filters" method="get"><input type="hidden" name="r" value="audit">
   <select class="input" name="a" onchange="this.form.submit()"><option value="">ทุกประเภท</option><?php foreach ($actions as $g): ?><option <?= $action === $g['grp'] ? 'selected' : '' ?>><?= h($g['grp']) ?></option><?php endforeach; ?></select>
 </form>
+<?php if (str_contains($action, '.')): ?>
+  <div class="filter-note"><?= icon('search', 16) ?><span>แสดงเฉพาะการกระทำ <code><?= h($action) ?></code> — <?= count($rows) ?> รายการ</span><a class="link" href="<?= url('audit') ?>">ดูทั้งหมด</a></div>
+<?php endif; ?>
 <div class="tbl-wrap">
 <table class="grid grid-compact">
   <thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>การกระทำ</th><th>รายการ</th><th>รายละเอียด</th><th>IP</th></tr></thead>

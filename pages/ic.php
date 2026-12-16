@@ -56,7 +56,7 @@ ic_tabs('ic', $fy);
 <section class="figures">
   <a class="figure fig-red" href="<?= url('ic_risks', ['fy' => $fy]) ?>"><?= fig_ic('st-shield-alert') ?><b><?= count($risks) ?></b><span>ความเสี่ยงที่บันทึก (<?= count(array_filter($risks, static fn ($r) => $r['is_reported'])) ?> เรื่องเลือกรายงาน สอศ.)</span></a>
   <a class="figure fig-green" href="<?= url('ic_risks', ['fy' => $fy]) ?>"><?= fig_ic('st-list-check') ?><b><?= ($impr['done'] ?? 0) ?>/<?= $imprTotal ?></b><span>มาตรการปรับปรุงที่เสร็จแล้ว</span></a>
-  <?php if ($isCurrentFy): ?><div class="figure fig-blue <?= $imprTotal && $progressedThisQ < $imprTotal - ($impr['done'] ?? 0) ? 'figure-warn' : '' ?>"><?= fig_ic('st-trend-up') ?><b><?= $progressedThisQ ?></b><span>มาตรการที่บันทึกความคืบหน้าแล้วใน<?= h(quarter_label($q)) ?></span></div><?php endif; ?>
+  <?php if ($isCurrentFy): ?><a class="figure fig-blue <?= $imprTotal && $progressedThisQ < $imprTotal - ($impr['done'] ?? 0) ? 'figure-warn' : '' ?>" href="<?= url('ic_risks', ['fy' => $fy]) ?>"><?= fig_ic('st-trend-up') ?><b><?= $progressedThisQ ?></b><span>มาตรการที่บันทึกความคืบหน้าแล้วใน<?= h(quarter_label($q)) ?></span></a><?php endif; ?>
   <a class="figure fig-violet <?= $pk['over'] ? 'figure-warn' : '' ?>" href="<?= url('pk4', ['fy' => $fy]) ?>"><?= fig_ic('st-check-circle') ?><b><?= $pk['pdone'] ?>/<?= $pk['principles'] ?></b><span>หลักการ ปค.4 ที่ยืนยันแล้ว<?= $pk['over'] ? ' · คำอธิบายเกิน 150 ตัวอักษร ' . $pk['over'] . ' ช่อง' : '' ?></span></a>
   <a class="figure fig-amber" href="<?= url('pk4', ['fy' => $fy, 'noev' => 1]) ?>"><?= fig_ic('st-paperclip') ?><b><?= $pk['evidence'] ?>/<?= $pk['items'] ?></b><span>รายการ ปค.4 ที่มีหลักฐาน</span></a>
 </section>

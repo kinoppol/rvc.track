@@ -136,13 +136,13 @@ layout_start('ผู้ช่วย AI', 'ai');
 page_head('ผู้ช่วย AI', 'ไอคอนลอยมุมจอ · ทำงานตามสิทธิ์ของผู้ใช้', '', 'เชื่อม LLM ได้หลายเจ้า (OpenRouter, Google AI Studio, ThaiLLM, Ollama หรือเซิร์ฟเวอร์ที่รองรับ OpenAI API) เปิดได้ทีละตัวหรือหลายตัวให้ผู้ใช้เลือก คีย์ API เก็บใน <code>config/config.php</code> เท่านั้น ไม่อยู่ในฐานข้อมูลหรือ git');
 ?>
 <section class="figures">
-  <div class="figure fig-green <?= $enabled && $available ? '' : 'figure-warn' ?>"><?= fig_ic('st-power') ?><b class="small-fig"><?= $enabled ? ($available ? 'เปิดอยู่' : 'ยังไม่มีโมเดล') : 'ปิดอยู่' ?></b><span>สถานะผู้ช่วย AI</span></div>
-  <div class="figure fig-blue"><?= fig_ic('st-server') ?><b><?= count($providers) ?></b><span>ผู้ให้บริการ API</span></div>
-  <div class="figure fig-violet"><?= fig_ic('st-cpu') ?><b><?= count($available) ?></b><span>โมเดลที่ผู้ใช้เลือกได้</span></div>
-  <div class="figure fig-amber"><?= fig_ic('st-chat') ?><b><?= $uses ?></b><span>ข้อความใน 30 วัน</span></div>
+  <a class="figure fig-green <?= $enabled && $available ? '' : 'figure-warn' ?>" href="#ai-settings"><?= fig_ic('st-power') ?><b class="small-fig"><?= $enabled ? ($available ? 'เปิดอยู่' : 'ยังไม่มีโมเดล') : 'ปิดอยู่' ?></b><span>สถานะผู้ช่วย AI</span></a>
+  <a class="figure fig-blue" href="#ai-providers"><?= fig_ic('st-server') ?><b><?= count($providers) ?></b><span>ผู้ให้บริการ API</span></a>
+  <a class="figure fig-violet" href="#ai-providers"><?= fig_ic('st-cpu') ?><b><?= count($available) ?></b><span>โมเดลที่ผู้ใช้เลือกได้</span></a>
+  <a class="figure fig-amber" href="<?= url('audit', ['a' => 'ai.chat']) ?>"><?= fig_ic('st-chat') ?><b><?= $uses ?></b><span>ข้อความใน 30 วัน</span></a>
 </section>
 
-<form method="post" class="card card-pad ai-settings">
+<form method="post" class="card card-pad ai-settings" id="ai-settings">
   <?= csrf_field() ?><input type="hidden" name="action" value="settings">
   <label class="check"><input type="checkbox" name="ai_enabled" value="1" <?= $enabled ? 'checked' : '' ?>> <b>เปิดใช้ผู้ช่วย AI</b> (แสดงไอคอนลอยทุกหน้า)</label>
   <label class="field"><span>ผู้ที่ใช้ได้</span><select class="input" name="ai_roles">
@@ -156,6 +156,7 @@ page_head('ผู้ช่วย AI', 'ไอคอนลอยมุมจอ �
 <div class="callout callout-info ai-pdpa"><b>PDPA</b> ผู้ช่วยเห็นเฉพาะสิ่งที่ผู้ใช้คนนั้นมีสิทธิ์เห็น บันทึกได้แค่ร่าง (ส่งข้อมูลและแนบหลักฐานต้องทำเองในหน้าเว็บ) ตัวชี้วัดได้เฉพาะยอดรวม
   และถ้าผู้ให้บริการติดป้าย “นอกวิทยาลัย” ระบบจะไม่ส่งรายชื่อบุคคลออกไป และเตือนผู้ใช้ไม่ให้พิมพ์ข้อมูลส่วนบุคคล · บันทึกการใช้งานเก็บเฉพาะว่าใครใช้โมเดลใดและเครื่องมือใด ไม่เก็บข้อความสนทนา</div>
 
+<div id="ai-providers"></div>
 <?php foreach ($providers as $p): $pid = (int) $p['id']; $ms = $models[$pid] ?? []; $on = count(array_filter($ms, static fn ($m) => $m['is_enabled'])); $hasKey = ai_has_key($pid); ?>
 <section class="block ai-prov" id="p<?= $pid ?>">
   <div class="block-head">

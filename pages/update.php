@@ -89,10 +89,10 @@ if ($result):
   <?php endif; ?>
 
   <section class="figures">
-    <div class="figure fig-blue"><?= fig_ic('st-commit') ?><b class="small-fig"><?= h($st['hash'] ?: '—') ?></b><span>รุ่นปัจจุบัน · <?= $st['date'] ? thai_date($st['date'], true) : '' ?></span></div>
-    <div class="figure fig-violet"><?= fig_ic('st-branch') ?><b class="small-fig"><?= h($st['branch']) ?></b><span>ติดตาม <?= h($st['upstream']) ?></span></div>
-    <div class="figure fig-amber <?= $st['modified'] ? 'figure-warn' : '' ?>"><?= fig_ic('st-file-edit') ?><b><?= count($st['modified']) ?></b><span>ไฟล์ที่แก้บนเครื่องนี้ (จะถูกทับ)</span></div>
-    <div class="figure fig-green"><?= fig_ic('st-tag') ?><b class="small-fig">v<?= h(APP_VERSION) ?></b><span><?= h(mb_strimwidth($st['subject'], 0, 60, '…')) ?></span></div>
+    <a class="figure fig-blue" href="#history"><?= fig_ic('st-commit') ?><b class="small-fig"><?= h($st['hash'] ?: '—') ?></b><span>รุ่นปัจจุบัน · <?= $st['date'] ? thai_date($st['date'], true) : '' ?></span></a>
+    <a class="figure fig-violet" href="#history"><?= fig_ic('st-branch') ?><b class="small-fig"><?= h($st['branch']) ?></b><span>ติดตาม <?= h($st['upstream']) ?></span></a>
+    <a class="figure fig-amber <?= $st['modified'] ? 'figure-warn' : '' ?>" href="#modified"><?= fig_ic('st-file-edit') ?><b><?= count($st['modified']) ?></b><span>ไฟล์ที่แก้บนเครื่องนี้ (จะถูกทับ)</span></a>
+    <a class="figure fig-green" href="#history"><?= fig_ic('st-tag') ?><b class="small-fig">v<?= h(APP_VERSION) ?></b><span><?= h(mb_strimwidth($st['subject'], 0, 60, '…')) ?></span></a>
   </section>
 
   <div class="update-actions block">
@@ -122,7 +122,7 @@ if ($result):
   <?php endif; ?>
 
   <?php if ($st['modified']): ?>
-    <details class="block drill">
+    <details class="block drill" id="modified">
       <summary class="link">ไฟล์ที่แก้บนเครื่องนี้และจะถูกทับ (<?= count($st['modified']) ?>)</summary>
       <ul class="plain mono"><?php foreach ($st['modified'] as $f): ?><li><?= h($f) ?></li><?php endforeach; ?></ul>
     </details>
@@ -136,7 +136,7 @@ if ($result):
   </details>
 <?php endif; ?>
 
-<section class="block">
+<section class="block" id="history">
   <h2 class="h2">ประวัติการอัปเดต</h2>
   <?php if (!$history): ?>
     <div class="empty empty-sm"><p>ยังไม่เคยอัปเดตจากหน้านี้</p></div>
