@@ -1,0 +1,112 @@
+/* rvc.track — small progressive enhancements, no dependencies. */
+(function () {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  /* mobile rail */
+  const rail = $('#rail');
+  $$('[data-toggle-rail]').forEach((b) => b.addEventListener('click', () => rail && rail.classList.toggle('open')));
+  document.addEventListener('click', (e) => {
+    if (rail && rail.classList.contains('open') && !rail.contains(e.target) && !e.target.closest('[data-toggle-rail]')) rail.classList.remove('open');
+  });
+
+  /* confirmations */
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-confirm]');
+    if (b && !window.confirm(b.getAttribute('data-confirm'))) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  /* copy helpers */
+  async function copy(text, btn) {
+    try { await navigator.clipboard.writeText(text); } catch (_) {
+      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+    }
+    if (btn) { btn.classList.add('copied'); const old = btn.title; btn.title = 'คัดลอกแล้ว'; setTimeout(() => { btn.classList.remove('copied'); btn.title = old; }, 1400); }
+  }
+  $$('[data-copy]').forEach((b) => b.addEventListener('click', () => { const t = $(b.dataset.copy); if (t) copy(t.value || t.textContent, b); }));
+  $$('[data-copy-text]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.copyText, b)));
+
+  /* table editor (respond page) */
+  let rowSeq = 1000;
+  function recalc(table) {
+    $$('output[data-total]', table).forEach((o) => {
+      const key = o.dataset.total; let s = 0;
+      $$('input[data-sum="' + key + '"]', table).forEach((i) => { const v = parseFloat(String(i.value).replace(/[, ]/g, '')); if (!isNaN(v)) s += v; });
+      o.textContent = s.toLocaleString('th-TH', { maximumFractionDigits: 2 });
+    });
+    $$('tbody tr', table).forEach((tr, i) => { const c = tr.querySelector('.rowno'); if (c) c.textContent = i + 1; });
+  }
+  $$('table[data-table-editor]').forEach((table) => {
+    recalc(table);
+    table.addEventListener('input', () => recalc(table));
+    table.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-row-del]'); if (!del) return;
+      const rows = $$('tbody tr', table); const tr = del.closest('tr');
+      if (rows.length > 1) tr.remove(); else $$('input, select', tr).forEach((i) => { i.value = ''; });
+      recalc(table); markDirty();
+    });
+  });
+  $$('[data-row-add]').forEach((btn) => btn.addEventListener('click', () => {
+    const table = $('table[data-table-editor="' + btn.dataset.rowAdd + '"]'); if (!table) return;
+    const last = $$('tbody tr', table).pop(); const tr = last.cloneNode(true); const idx = rowSeq++;
+    $$('input, select', tr).forEach((i) => { i.name = i.name.replace(/^(f\d+)\[\d+\]/, '$1[' + idx + ']'); i.value = ''; });
+    last.after(tr); recalc(table); const first = tr.querySelector('input, select'); if (first) first.focus();
+  }));
+
+  /* show / hide inputs by a selector value (builder & roll-up editors) */
+  function bindSwitch(scope, selectSel, showAttr, hideAttr) {
+    const sel = $(selectSel, scope); if (!sel) return;
+    const apply = () => {
+      const v = sel.value;
+      $$('[' + showAttr + ']', scope).forEach((el) => toggle(el, el.getAttribute(showAttr).split(' ').includes(v)));
+      if (hideAttr) $$('[' + hideAttr + ']', scope).forEach((el) => { if (!el.hasAttribute(showAttr)) toggle(el, !el.getAttribute(hideAttr).split(' ').includes(v)); else if (el.getAttribute(hideAttr).split(' ').includes(v)) toggle(el, false); });
+    };
+    sel.addEventListener('change', apply); apply();
+  }
+  function toggle(el, on) {
+    el.hidden = !on;
+    $$('input, select, textarea', el).forEach((i) => { i.disabled = !on; });
+    if (el.matches('input, select, textarea')) el.disabled = !on;
+  }
+  $$('[data-field-editor]').forEach((f) => bindSwitch(f, '[data-type-select]', 'data-show', 'data-hide'));
+  $$('[data-rollup-editor]').forEach((f) => bindSwitch(f, '[data-agg-select]', 'data-agg-show', null));
+
+  /* user picker */
+  $$('[data-filter-list]').forEach((inp) => inp.addEventListener('input', () => {
+    const q = inp.value.trim().toLowerCase(); const box = $(inp.dataset.filterList);
+    $$('.upitem', box).forEach((it) => { it.hidden = q !== '' && !it.dataset.text.toLowerCase().includes(q); });
+    $$('.upgroup', box).forEach((g) => { g.hidden = $$('.upitem', g).every((it) => it.hidden); });
+  }));
+  $$('[data-check-group]').forEach((c) => c.addEventListener('change', () => {
+    $$('.upitem:not([hidden]) input[type=checkbox]', c.closest('fieldset')).forEach((i) => { i.checked = c.checked; });
+  }));
+
+  /* file drop zones */
+  $$('.drop input[type=file]').forEach((inp) => {
+    const zone = inp.closest('.drop'); const label = zone.querySelector('span'); const orig = label.textContent;
+    inp.addEventListener('change', () => {
+      const n = inp.files.length;
+      zone.classList.toggle('has-files', n > 0);
+      label.textContent = n ? 'เลือกแล้ว ' + n + ' ไฟล์: ' + Array.from(inp.files).map((f) => f.name).join(', ') + ' — จะอัปโหลดเมื่อกดบันทึก' : orig;
+    });
+    ['dragenter', 'dragover'].forEach((ev) => zone.addEventListener(ev, () => zone.classList.add('is-over')));
+    ['dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, () => zone.classList.remove('is-over')));
+  });
+
+  /* unsaved-changes guard */
+  let dirty = false;
+  function markDirty() { dirty = true; }
+  $$('form[data-dirty-guard]').forEach((f) => {
+    f.addEventListener('input', markDirty); f.addEventListener('change', markDirty);
+    f.addEventListener('submit', () => { dirty = false; });
+  });
+  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* installer: checkbox hides a block */
+  $$('[data-toggle-target]').forEach((c) => {
+    const t = $(c.dataset.toggleTarget); if (!t) return;
+    const apply = () => { t.hidden = c.checked; $$('input', t).forEach((i) => { i.disabled = c.checked; }); };
+    c.addEventListener('change', apply); apply();
+  });
+})();

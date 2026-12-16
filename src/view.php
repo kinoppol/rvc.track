@@ -1,0 +1,202 @@
+<?php
+declare(strict_types=1);
+
+/** Minimal line icons (24px grid, 1.6 stroke) — drawn for this app, no icon font. */
+function icon(string $name, int $size = 18): string
+{
+    $paths = [
+        'home' => '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+        'inbox' => '<path d="M4 13l2.5-7h11L20 13v6H4z"/><path d="M4 13h4.5l1 2h5l1-2H20"/>',
+        'stack' => '<path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>',
+        'archive' => '<rect x="4" y="5" width="16" height="4"/><path d="M5 9v10h14V9M10 13h4"/>',
+        'users' => '<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M15.5 6.2a3 3 0 0 1 0 5.6M17 14.6c1.8.5 3 1.9 3.5 4.4"/>',
+        'building' => '<path d="M5 20V5l7-2v17M12 9l7 2v9M3 20h18M8 8h1M8 11h1M8 14h1M15 13h1M15 16h1"/>',
+        'gear' => '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
+        'db' => '<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
+        'log' => '<path d="M6 4h9l3 3v13H6z"/><path d="M9 10h6M9 13h6M9 16h4"/>',
+        'logout' => '<path d="M14 5H5v14h9M10 12h10M17 9l3 3-3 3"/>',
+        'key' => '<circle cx="8" cy="14" r="4"/><path d="M11 11l8-8M16 6l2 2M14 8l2 2"/>',
+        'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'copy' => '<rect x="8" y="8" width="11" height="12" rx="1"/><path d="M5 16V4h11"/>',
+        'check' => '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+        'clip' => '<path d="M15.5 7.5l-6.8 6.8a2 2 0 0 0 2.8 2.8l7-7a4 4 0 0 0-5.6-5.6l-7 7a6 6 0 0 0 8.5 8.5l5.5-5.5"/>',
+        'send' => '<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>',
+        'eye' => '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+        'pen' => '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M13.5 7l3 3"/>',
+        'trash' => '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+        'download' => '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+        'print' => '<path d="M7 9V4h10v5M7 17H4v-7h16v7h-3"/><rect x="7" y="14" width="10" height="6"/>',
+        'sigma' => '<path d="M17 5H7l6 7-6 7h10"/>',
+        'search' => '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+        'back' => '<path d="M10 6l-6 6 6 6M4 12h16"/>',
+        'clock' => '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+        'alert' => '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
+        'chat' => '<path d="M4 5h16v11H9l-5 4z"/>',
+        'repeat' => '<path d="M4 9a7 7 0 0 1 12-3l2 2M20 15a7 7 0 0 1-12 3l-2-2"/><path d="M18 4v4h-4M6 20v-4h4"/>',
+    ];
+    $p = $paths[$name] ?? '';
+    return '<svg class="ic" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
+}
+
+function layout_start(string $title, string $active = '', array $opts = []): void
+{
+    $u = current_user();
+    $pendingCount = 0;
+    if ($u) {
+        try {
+            $pendingCount = (int) q_val("SELECT COUNT(*) FROM assignments a JOIN requests r ON r.id = a.request_id
+                WHERE a.user_id = ? AND r.status = 'open' AND a.status IN ('pending','draft','returned')", [$u['id']]);
+        } catch (Throwable $e) {
+        }
+    }
+    $nav = [];
+    if ($u) {
+        $nav[] = ['home', 'home', 'ภาพรวม', null];
+        $nav[] = ['tasks', 'inbox', 'งานของฉัน', $pendingCount ?: null];
+        if (can_view_all()) {
+            $nav[] = ['requests', 'stack', 'คำขอข้อมูล', null];
+            $nav[] = ['library', 'archive', 'คลังข้อมูลที่ส่งแล้ว', null];
+        }
+        if (has_role('admin')) {
+            $nav[] = ['-', '', 'ผู้ดูแลระบบ', null];
+            $nav[] = ['users', 'users', 'ผู้ใช้งาน', null];
+            $nav[] = ['departments', 'building', 'ฝ่าย / งาน', null];
+            $nav[] = ['settings', 'gear', 'ตั้งค่าระบบ', null];
+            $nav[] = ['migrations', 'db', 'Migrations', null];
+            $nav[] = ['audit', 'log', 'บันทึกการใช้งาน', null];
+        }
+    }
+    $bodyClass = $opts['body_class'] ?? '';
+    ?><!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="<?= h(csrf_token()) ?>">
+<title><?= h($title) ?> · <?= h(app_name()) ?></title>
+<link rel="stylesheet" href="<?= asset('css/fonts.css') ?>">
+<link rel="stylesheet" href="<?= asset('css/app.css') ?>">
+<link rel="icon" href="data:image/svg+xml,<?= rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#1d1b16"/><path d="M8 9h16M8 16h16M8 23h10" stroke="#f4efe3" stroke-width="3"/><rect x="21" y="20" width="5" height="5" fill="#b3321f"/></svg>') ?>">
+</head>
+<body class="<?= h($bodyClass) ?>">
+<?php if ($u): ?>
+<div class="shell">
+  <aside class="rail" id="rail">
+    <a class="brand" href="<?= url('home') ?>">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="brand-text"><b><?= h(app_name()) ?></b><small><?= h(college_name()) ?></small></span>
+    </a>
+    <nav class="rail-nav">
+      <?php foreach ($nav as [$r, $ic, $label, $badge]): ?>
+        <?php if ($r === '-'): ?>
+          <div class="rail-sep"><?= h($label) ?></div>
+        <?php else: ?>
+          <a href="<?= url($r) ?>" class="<?= $active === $r ? 'on' : '' ?>"><?= icon($ic) ?><span><?= h($label) ?></span><?php if ($badge): ?><em><?= (int) $badge ?></em><?php endif; ?></a>
+        <?php endif; ?>
+      <?php endforeach; ?>
+    </nav>
+    <div class="rail-user">
+      <span class="avatar"><?= h(initials($u['full_name'])) ?></span>
+      <div><b><?= h($u['full_name']) ?></b><small><?= h(role_labels()[$u['role']] ?? $u['role']) ?></small></div>
+      <a href="<?= url('profile') ?>" title="ข้อมูลส่วนตัว / รหัสผ่าน"><?= icon('key', 16) ?></a>
+      <a href="<?= url('logout') ?>" title="ออกจากระบบ"><?= icon('logout', 16) ?></a>
+    </div>
+  </aside>
+  <button class="rail-toggle" type="button" data-toggle-rail aria-label="เมนู"><span></span><span></span><span></span></button>
+  <main class="main">
+<?php else: ?>
+<main class="main main-bare">
+<?php endif; ?>
+<?php foreach (flashes() as $f): ?>
+    <div class="flash flash-<?= h($f['type']) ?>" role="status"><?= h($f['msg']) ?></div>
+<?php endforeach;
+}
+
+function layout_end(): void
+{
+    $u = current_user();
+    ?>
+  </main>
+<?php if ($u): ?>
+</div>
+<?php endif; ?>
+<script src="<?= asset('js/app.js') ?>"></script>
+</body>
+</html>
+<?php
+}
+
+/** Page heading block with optional kicker and right-side actions html. */
+function page_head(string $title, string $kicker = '', string $actions = '', string $sub = ''): void
+{
+    echo '<header class="page-head"><div>';
+    if ($kicker !== '') {
+        echo '<div class="kicker">' . $kicker . '</div>';
+    }
+    echo '<h1>' . h($title) . '</h1>';
+    if ($sub !== '') {
+        echo '<p class="sub">' . $sub . '</p>';
+    }
+    echo '</div>';
+    if ($actions !== '') {
+        echo '<div class="page-actions">' . $actions . '</div>';
+    }
+    echo '</header>';
+}
+
+/** Segmented progress: one block per assignment, coloured by status. */
+function progress_strip(array $statusCounts, int $total): string
+{
+    if ($total === 0) {
+        return '<div class="strip strip-empty"><span>ยังไม่ได้มอบหมายผู้ให้ข้อมูล</span></div>';
+    }
+    $order = ['accepted', 'submitted', 'returned', 'draft', 'pending'];
+    $html = '<div class="strip" role="img" aria-label="ความคืบหน้า">';
+    foreach ($order as $st) {
+        $n = (int) ($statusCounts[$st] ?? 0);
+        if ($n > 0) {
+            $html .= '<i class="s-' . $st . '" style="flex:' . $n . '" title="' . h(assignment_status_labels()[$st]) . ' ' . $n . ' คน"></i>';
+        }
+    }
+    return $html . '</div>';
+}
+
+function request_tabs(array $req, string $active): void
+{
+    $tabs = [
+        'request' => 'ภาพรวม & ผู้ให้ข้อมูล',
+        'builder' => 'แบบฟอร์มรายละเอียด',
+        'assign' => 'มอบหมายรายบุคคล',
+        'rollup' => 'สรุปตามแบบ สอศ.',
+        'sendout' => 'พร้อมส่ง / ประวัติการส่ง',
+    ];
+    if (!can_manage()) {
+        unset($tabs['builder'], $tabs['assign']);
+    }
+    echo '<nav class="tabs">';
+    foreach ($tabs as $r => $label) {
+        echo '<a href="' . url($r, ['id' => $req['id']]) . '" class="' . ($active === $r ? 'on' : '') . '">' . h($label) . '</a>';
+    }
+    echo '</nav>';
+}
+
+function request_header(array $req, string $active): void
+{
+    $kicker = h($req['code']) . ' · ปีงบประมาณ ' . h($req['fiscal_year']) . ($req['round_label'] ? ' · ' . h($req['round_label']) : '');
+    $actions = status_chip($req['status'], 'req');
+    page_head($req['title'], $kicker, $actions, $req['ovec_source'] ? 'ต้นเรื่อง: ' . h($req['ovec_source']) . ($req['ovec_ref'] ? ' (' . h($req['ovec_ref']) . ')' : '') : '');
+    request_tabs($req, $active);
+}
+
+function load_request_or_404(int $id): array
+{
+    $req = q_one('SELECT * FROM requests WHERE id = ?', [$id]);
+    if (!$req) {
+        http_response_code(404);
+        layout_start('ไม่พบคำขอข้อมูล');
+        echo '<div class="empty"><h2>ไม่พบคำขอข้อมูลนี้</h2><p><a href="' . url('requests') . '">กลับไปหน้ารายการ</a></p></div>';
+        layout_end();
+        exit;
+    }
+    return $req;
+}

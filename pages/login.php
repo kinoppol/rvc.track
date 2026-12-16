@@ -1,0 +1,57 @@
+<?php
+declare(strict_types=1);
+
+if (current_user()) {
+    redirect('home');
+}
+
+$error = '';
+$username = '';
+if (is_post()) {
+    $username = (string) input('username');
+    $result = attempt_login($username, (string) ($_POST['password'] ?? ''));
+    if (is_array($result)) {
+        audit('auth.login', 'user', (int) $result['id']);
+        $next = $_SESSION['after_login'] ?? '';
+        unset($_SESSION['after_login']);
+        if (is_string($next) && preg_match('#index\.php\?r=[a-z_]+#', $next)) {
+            header('Location: ' . substr($next, strpos($next, 'index.php')));
+            exit;
+        }
+        redirect('home');
+    }
+    $error = $result;
+    audit('auth.fail', 'user', null, ['username' => mb_substr($username, 0, 64)]);
+}
+
+layout_start('เข้าสู่ระบบ', '', ['body_class' => 'page-login']);
+?>
+<div class="login">
+  <section class="login-cover">
+    <div class="login-cover-inner">
+      <div class="kicker"><?= h(setting('owner_unit', 'งานติดตามและประเมินผลการอาชีวศึกษา')) ?></div>
+      <h1>เก็บละเอียด<br>ส่งเป็นยอดรวม<br><span>ย้อนดูได้ทุกตัวเลข</span></h1>
+      <p>ระบบรวบรวมข้อมูลจากบุคลากรรายบุคคล พร้อมหลักฐาน ก่อนสรุปเป็นตัวเลขตามแบบที่ สอศ. ขอ — ใครต้องทำอะไร ส่งแล้วหรือยัง และตัวเลขที่ส่งไปมาจากไหน ดูได้ในที่เดียว</p>
+      <ol class="login-steps">
+        <li><b>๑</b> งานติดตามฯ สร้างคำขอข้อมูลตามที่ สอศ. ขอ</li>
+        <li><b>๒</b> มอบหมายให้บุคลากรเป็นรายคน พร้อมกำหนดส่ง</li>
+        <li><b>๓</b> แต่ละคนกรอกรายละเอียดและแนบหลักฐาน</li>
+        <li><b>๔</b> ระบบรวมยอดเป็นคำตอบพร้อมคัดลอกไปกรอกระบบ สอศ.</li>
+      </ol>
+    </div>
+    <div class="login-foot"><?= h(college_name()) ?></div>
+  </section>
+  <section class="login-form">
+    <form method="post" class="card card-pad" autocomplete="on">
+      <?= csrf_field() ?>
+      <div class="brand brand-lg"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-text"><b><?= h(app_name()) ?></b><small>เข้าสู่ระบบด้วยบัญชีที่ได้รับจากงานติดตามฯ</small></span></div>
+      <?php if ($error): ?><div class="flash flash-error"><?= h($error) ?></div><?php endif; ?>
+      <label class="field"><span>ชื่อผู้ใช้</span><input class="input" name="username" value="<?= h($username) ?>" required autofocus autocomplete="username"></label>
+      <label class="field"><span>รหัสผ่าน</span><input class="input" type="password" name="password" required autocomplete="current-password"></label>
+      <button class="btn btn-primary btn-block" type="submit">เข้าสู่ระบบ</button>
+      <p class="hint">ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบเพื่อตั้งรหัสใหม่</p>
+    </form>
+  </section>
+</div>
+<?php
+layout_end();
