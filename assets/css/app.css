@@ -1217,6 +1217,38 @@ body.is-busy { overflow: hidden; }
 .section-tabs a .ic { color: var(--muted); }
 .section-tabs a.on .ic { color: var(--brick); }
 
+/* ---------- page-change skeleton ---------- */
+main.main.is-loading > :not(.page-skeleton) { display: none !important; }
+main.main.is-loading.sk-keep-tabs > .section-tabs { display: flex !important; }
+.page-skeleton { animation: sk-in .18s ease-out both; }
+@keyframes sk-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.page-skeleton .sk {
+  display: block; height: 14px; border-radius: 7px;
+  background: linear-gradient(90deg, #eef0f6 0%, #e2e6f0 18%, #fbe7ec 33%, #eef0f6 48%, #eef0f6 100%);
+  background-size: 300% 100%; animation: sk-shine 1.3s ease-in-out infinite;
+}
+@keyframes sk-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.page-skeleton .sk-sm { height: 11px; }
+.page-skeleton .sk-h1 { height: 30px; border-radius: 9px; }
+.page-skeleton .sk-xl { height: 34px; border-radius: 9px; }
+.page-skeleton .sk-pill { height: 20px; border-radius: 999px; }
+.sk-head { display: grid; gap: 12px; padding-bottom: 20px; margin-bottom: 26px; border-bottom: 1px solid var(--rule); }
+.sk-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 0 0 30px; }
+.sk-tile { display: grid; gap: 12px; padding: 18px 20px; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; }
+.sk-card { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
+.sk-row { display: flex; align-items: center; gap: 18px; padding: 15px 20px; border-top: 1px solid var(--rule); }
+.sk-row:first-child { border-top: 0; }
+.sk-row .sk:nth-child(2) { flex: 0 0 auto; }
+.sk-row .sk:last-child { margin-left: auto; }
+.sk-row-head { justify-content: space-between; background: #fafbfe; }
+@media (max-width: 720px) {
+  .sk-tiles { grid-template-columns: repeat(2, 1fr); }
+  .sk-row .sk:nth-child(3) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-skeleton, .page-skeleton .sk { animation: none; }
+}
+
 /* ---------- print (send-out sheet) ---------- */
 @media print {
   @page { size: A4; margin: 16mm 14mm; }

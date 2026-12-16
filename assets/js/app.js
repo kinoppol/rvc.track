@@ -150,6 +150,108 @@
     c.addEventListener('change', apply); apply();
   });
 
+  /* page-change skeleton: while the next page loads, the content area shows
+     grey placeholder blocks instead of the old page. Only for normal in-app
+     navigation; downloads, new tabs, prints and POST forms are left alone. */
+  (function () {
+    const main = document.querySelector('main.main:not(.main-bare)');
+    if (!main) return;
+    const SKIP = /^(export|file|icfile|reqfile|ic_export|printform|logout|ai_chat)$/;
+    let timer = null, sk = null;
+    function routeOf(u) { return u.searchParams.get('r') || 'home'; }
+    function eligible(u) {
+      if (u.origin !== location.origin) return false;
+      if (u.pathname !== location.pathname) return false;          // only index.php pages
+      if (SKIP.test(routeOf(u))) return false;
+      if (u.href.split('#')[0] === location.href.split('#')[0] && u.hash) return false; // in-page jump
+      return true;
+    }
+    function build() {
+      const bar = (w, cls) => '<span class="sk ' + (cls || '') + '" style="width:' + w + '"></span>';
+      let tiles = '', rows = '';
+      for (let i = 0; i < 4; i++) tiles += '<div class="sk-tile">' + bar('46%', 'sk-sm') + bar('38%', 'sk-xl') + bar('62%', 'sk-sm') + '</div>';
+      for (let i = 0; i < 6; i++) rows += '<div class="sk-row">' + bar('6%') + bar((28 + (i * 7) % 22) + '%') + bar('18%') + bar('12%', 'sk-pill') + '</div>';
+      const el = document.createElement('div');
+      el.className = 'page-skeleton';
+      el.setAttribute('aria-busy', 'true');
+      el.setAttribute('aria-label', 'กำลังโหลดหน้า');
+      el.innerHTML =
+        '<div class="sk-head">' + bar('120px', 'sk-sm') + bar('42%', 'sk-h1') + bar('58%', 'sk-sm') + '</div>' +
+        '<div class="sk-tiles">' + tiles + '</div>' +
+        '<div class="sk-card">' + '<div class="sk-row sk-row-head">' + bar('22%') + bar('12%', 'sk-pill') + '</div>' + rows + '</div>';
+      return el;
+    }
+    function show(targetRoute) {
+      clearTimeout(timer);
+      // wait a moment: fast pages never flash the skeleton
+      timer = setTimeout(function () {
+        if (!sk) sk = build();
+        // keep the tabs of the current group when moving between its tabs
+        const tabs = main.querySelector('.section-tabs');
+        const keepTabs = tabs && Array.from(tabs.querySelectorAll('a')).some(function (a) {
+          try { return routeOf(new URL(a.href)) === targetRoute; } catch (_) { return false; }
+        });
+        if (keepTabs) {
+          tabs.querySelectorAll('a').forEach(function (a) {
+            const on = routeOf(new URL(a.href)) === targetRoute;
+            a.classList.toggle('on', on);
+          });
+        }
+        main.classList.toggle('sk-keep-tabs', !!keepTabs);
+        main.appendChild(sk);
+        main.classList.add('is-loading');
+        const rl = document.getElementById('rail'); if (rl) rl.classList.remove('open');
+        main.setAttribute('aria-busy', 'true');
+      }, 120);
+    }
+    function hide() {
+      clearTimeout(timer);
+      main.classList.remove('is-loading', 'sk-keep-tabs');
+      main.removeAttribute('aria-busy');
+      if (sk && sk.parentNode) sk.parentNode.removeChild(sk);
+    }
+    function markRail(targetRoute) {
+      // highlight the menu item being opened straight away
+      const rail = document.getElementById('rail');
+      if (!rail) return;
+      const link = Array.from(rail.querySelectorAll('nav a')).find(function (a) {
+        try { return routeOf(new URL(a.href)) === targetRoute; } catch (_) { return false; }
+      });
+      if (!link) return;
+      rail.querySelectorAll('nav a.on').forEach(function (a) { a.classList.remove('on'); });
+      link.classList.add('on');
+    }
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (!a || a.target && a.target !== '_self' || a.hasAttribute('download') || a.hasAttribute('data-no-skeleton')) return;
+      const href = a.getAttribute('href');
+      if (!href || href.charAt(0) === '#' || /^(javascript|mailto|tel):/i.test(href)) return;
+      let u; try { u = new URL(a.href); } catch (_) { return; }
+      if (!eligible(u)) return;
+      // let confirm boxes and other handlers decide first
+      setTimeout(function () {
+        if (e.defaultPrevented) return;
+        const r = routeOf(u);
+        markRail(r);
+        show(r);
+      }, 0);
+    });
+    document.addEventListener('submit', function (e) {
+      const f = e.target;
+      if (!f || (f.method || 'get').toLowerCase() !== 'get' || f.target && f.target !== '_self' || f.hasAttribute('data-no-skeleton')) return;
+      let u; try { u = new URL(f.action || location.href); } catch (_) { return; }
+      const rIn = f.querySelector('[name="r"]');
+      if (rIn) u.searchParams.set('r', rIn.value);
+      if (!eligible(u)) return;
+      setTimeout(function () { if (!e.defaultPrevented) show(routeOf(u)); }, 0);
+    });
+    // back/forward cache, or a download that never left the page
+    window.addEventListener('pageshow', hide);
+    window.addEventListener('pagehide', function () { clearTimeout(timer); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && main.classList.contains('is-loading')) setTimeout(hide, 8000); });
+  })();
+
   /* busy overlay for long POSTs (system update, migrations, imports).
      The form posts normally; the page stays until the server redirects back,
      so the overlay fills that wait. Steps are estimated by time, not real progress. */
