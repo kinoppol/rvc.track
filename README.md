@@ -79,4 +79,4 @@ storage/uploads/     ไฟล์หลักฐาน (เปิดตรงจ
 
 ## ฟอนต์
 
-ระบบใช้ IBM Plex Sans Thai, Noto Serif Thai และ IBM Plex Mono ภายใต้สัญญาอนุญาต SIL Open Font License โดยเก็บไฟล์ไว้ในโฟลเดอร์ assets/fonts
+ระบบใช้ฟอนต์ Anuphan (ภาษาไทยและละติน) และ IBM Plex Mono สำหรับตัวเลขและรหัส ภายใต้สัญญาอนุญาต SIL Open Font License โดยเก็บไฟล์ไว้ในโฟลเดอร์ assets/fonts
