@@ -14,6 +14,7 @@ require __DIR__ . '/src/xlsx.php';
 require __DIR__ . '/src/students.php';
 require __DIR__ . '/src/indicators.php';
 require __DIR__ . '/src/ic.php';
+require __DIR__ . '/src/oa.php';
 
 session_boot();
 header('X-Content-Type-Options: nosniff');

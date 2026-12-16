@@ -998,6 +998,16 @@ body.is-busy { overflow: hidden; }
 .login-target small { font-size: 12px; }
 .login-target b { color: var(--ink); }
 
+
+/* RVC-ONE */
+.or-sep { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; margin: 14px 0; }
+.or-sep::before, .or-sep::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
+.btn-sso { background: #fff; border: 1.5px solid var(--indigo); color: #1f4fcc; gap: 10px; padding: 11px 16px; }
+.btn-sso:hover { background: var(--indigo-tint); border-color: var(--indigo); color: #1f4fcc; }
+.sso-mark { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--grad-cool); color: #fff; font: 700 11px/1 var(--mono); }
+.secret-form { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--rule-strong); display: grid; gap: 8px; }
+.chip-oa { background: var(--indigo-tint); border-color: #b7cbff; color: #1f4fcc; }
+
 /* ---------- print (send-out sheet) ---------- */
 @media print {
   @page { size: A4; margin: 16mm 14mm; }

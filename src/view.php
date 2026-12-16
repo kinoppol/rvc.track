@@ -71,6 +71,7 @@ function layout_start(string $title, string $active = '', array $opts = []): voi
         if (has_role('admin')) {
             $nav[] = ['-', '', 'ผู้ดูแลระบบ', null];
             $nav[] = ['users', 'users', 'ผู้ใช้งาน', null];
+            $nav[] = ['oa', 'key', 'RVC-ONE', null];
             $nav[] = ['departments', 'building', 'ฝ่าย / งาน', null];
             $nav[] = ['settings', 'gear', 'ตั้งค่าระบบ', null];
             $nav[] = ['migrations', 'db', 'Migrations', null];

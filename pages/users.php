@@ -130,8 +130,8 @@ if ($created): ?>
   <?php foreach ($users as $u): ?>
     <tr class="<?= $u['is_active'] ? '' : 'row-off' ?>">
       <td><b><?= h($u['full_name']) ?></b><small class="block-sm"><?= h($u['position'] ?: '') ?></small></td>
-      <td><code><?= h($u['username']) ?></code><?= $u['must_change_password'] ? ' <span class="chip chip-est">รหัสชั่วคราว</span>' : '' ?></td>
-      <td><?= h($u['dept'] ?: '—') ?></td>
+      <td><code><?= h($u['username']) ?></code><?= $u['must_change_password'] ? ' <span class="chip chip-est">รหัสชั่วคราว</span>' : '' ?><?= !empty($u['oa_user_id']) ? ' <span class="chip chip-oa" title="RVC-ONE #' . (int) $u['oa_user_id'] . '">RVC-ONE</span>' : '' ?></td>
+      <td><?= h($u['dept'] ?: ($u['oa_department'] ?? '') ?: '—') ?></td>
       <td><?= h(role_labels()[$u['role']] ?? $u['role']) ?><?= $u['is_active'] ? '' : ' · <b>ปิดใช้งาน</b>' ?></td>
       <td class="n"><?= (int) $u['tasks'] ?></td>
       <td><small><?= thai_date($u['last_login_at'], true) ?></small></td>

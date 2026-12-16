@@ -61,6 +61,10 @@ layout_start('เข้าสู่ระบบ', '', ['body_class' => 'page-log
       <label class="field"><span>ชื่อผู้ใช้</span><input class="input" name="username" value="<?= h($username) ?>" required autofocus autocomplete="username"></label>
       <label class="field"><span>รหัสผ่าน</span><input class="input" type="password" name="password" required autocomplete="current-password"></label>
       <button class="btn btn-primary btn-block" type="submit">เข้าสู่ระบบ</button>
+      <?php if (oa_enabled()): ?>
+        <div class="or-sep"><span>หรือ</span></div>
+        <a class="btn btn-block btn-sso" href="auth/start.php"><span class="sso-mark" aria-hidden="true">R1</span> ลงชื่อเข้าใช้ผ่านระบบ RVC-ONE</a>
+      <?php endif; ?>
       <p class="hint">ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบเพื่อตั้งรหัสใหม่</p>
     </form>
   </section>
