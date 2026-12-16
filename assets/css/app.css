@@ -971,6 +971,33 @@ body.is-busy { overflow: hidden; }
 .drop-src { padding: 16px; text-align: center; background: #fbfaff; }
 .drop-src span { display: inline-flex; gap: 6px; align-items: center; }
 
+
+/* who is answering / preview / share link */
+.whoami { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin: -6px 0 20px; border-radius: 14px; background: var(--indigo-tint); border: 1px solid #b7cbff; flex-wrap: wrap; }
+.whoami .avatar { width: 40px; height: 40px; font-size: 16px; }
+.whoami-text { display: flex; flex-direction: column; line-height: 1.35; flex: 1; min-width: 180px; }
+.whoami-text small { font-size: 12px; color: #1f4fcc; font-weight: 600; letter-spacing: .02em; }
+.whoami-text b { font-size: 17px; }
+.whoami-text span { font-size: 13px; color: var(--ink-2); }
+.whoami-proxy { background: var(--ochre-tint); border-color: #ffd77a; }
+.whoami-proxy .whoami-text small { color: #8a5a00; }
+.whoami-proxy .avatar { background: linear-gradient(135deg, #d98a00, #ffb400); }
+.preview-bar { display: flex; gap: 12px; align-items: center; padding: 12px 16px; margin: -6px 0 20px; border-radius: 14px; color: #5a2fd6; background: repeating-linear-gradient(135deg, var(--grape-tint) 0 14px, #f4efff 14px 28px); border: 1px dashed var(--grape); }
+.preview-bar div { color: var(--ink); }
+.answered-meter { display: inline-block; margin-right: 10px; padding: 1px 9px; border-radius: 999px; background: var(--moss-tint); color: #0b7d45; font-family: var(--mono); }
+.answered-meter b { font-weight: 600; }
+.sharecard { border: 1px solid #ffb3c6; background: linear-gradient(180deg, #fff6f8, #fff 60%); }
+.sharelink { display: flex; gap: 6px; margin: 10px 0 8px; }
+.sharelink .input { flex: 1; min-width: 0; font-size: 12px; background: #fff; }
+.share-mode { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.share-mode .opt { font-size: 13px; padding: 5px 11px; }
+.warn-text { color: #b26b00; }
+.answer-gate { max-width: 720px; }
+.login-target { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--brick-tint); color: var(--brick-ink); margin-bottom: 14px; }
+.login-target div { display: flex; flex-direction: column; line-height: 1.35; }
+.login-target small { font-size: 12px; }
+.login-target b { color: var(--ink); }
+
 /* ---------- print (send-out sheet) ---------- */
 @media print {
   @page { size: A4; margin: 16mm 14mm; }

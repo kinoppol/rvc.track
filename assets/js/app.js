@@ -210,4 +210,34 @@
     });
     window.addEventListener('pageshow', function (e) { if (e.persisted) hide(); });
   })();
+
+  /* autosave the answer form (answers only; files still go with the buttons) */
+  (function () {
+    const form = document.querySelector('form[data-autosave]');
+    if (!form) return;
+    const status = form.querySelector('[data-save-status]');
+    let changed = false, busy = false;
+    form.addEventListener('input', function (e) { if (!e.target.matches('input[type=file]')) changed = true; });
+    form.addEventListener('change', function (e) { if (!e.target.matches('input[type=file]')) changed = true; });
+    form.addEventListener('submit', function () { changed = false; });
+    async function save() {
+      if (!changed || busy) return;
+      busy = true; changed = false;
+      const fd = new FormData(form);
+      Array.from(fd.keys()).forEach(function (k) { if (k.indexOf('evidence') === 0 || k === 'del_att[]') fd.delete(k); });
+      fd.set('action', 'save');
+      if (status) status.textContent = 'กำลังบันทึกอัตโนมัติ…';
+      try {
+        const r = await fetch(location.href, { method: 'POST', body: fd, headers: { 'X-Autosave': '1' }, credentials: 'same-origin' });
+        const j = await r.json();
+        if (j && j.ok && status) status.textContent = 'บันทึกอัตโนมัติแล้ว ' + j.at + ' น. (ยังไม่ส่ง)';
+      } catch (_) {
+        changed = true;
+        if (status) status.textContent = 'บันทึกอัตโนมัติไม่สำเร็จ — กด “บันทึกไว้ก่อน”';
+      }
+      busy = false;
+    }
+    setInterval(save, 30000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') save(); });
+  })();
 })();

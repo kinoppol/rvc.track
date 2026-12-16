@@ -13,6 +13,10 @@ if (is_post()) {
     if (is_array($result)) {
         audit('auth.login', 'user', (int) $result['id']);
         $next = $_SESSION['after_login'] ?? '';
+        if ((int) $result['must_change_password'] === 1) {
+            $_SESSION['after_password'] = $next; // continue there once the temporary password is replaced
+            $next = '';
+        }
         unset($_SESSION['after_login']);
         if (is_string($next) && preg_match('#index\.php\?r=[a-z_]+#', $next)) {
             header('Location: ' . substr($next, strpos($next, 'index.php')));
@@ -45,6 +49,14 @@ layout_start('เข้าสู่ระบบ', '', ['body_class' => 'page-log
     <form method="post" class="card card-pad" autocomplete="on">
       <?= csrf_field() ?>
       <div class="brand brand-lg"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-text"><b><?= h(app_name()) ?></b><small>เข้าสู่ระบบด้วยบัญชีที่ได้รับจากงานติดตามฯ</small></span></div>
+      <?php
+      $linkReq = null;
+      if (preg_match('/[?&]r=answer&t=([A-Za-z0-9_\-]{8,32})/', (string) ($_SESSION['after_login'] ?? ''), $lm)) {
+          try { $linkReq = q_one('SELECT code, title FROM requests WHERE share_token = ?', [$lm[1]]); } catch (Throwable $e) { $linkReq = null; }
+      }
+      if ($linkReq): ?>
+        <div class="login-target"><?= icon('pen', 16) ?><div><small>เข้าสู่ระบบเพื่อตอบแบบฟอร์ม</small><b><?= h($linkReq['title']) ?></b></div></div>
+      <?php endif; ?>
       <?php if ($error): ?><div class="flash flash-error"><?= h($error) ?></div><?php endif; ?>
       <label class="field"><span>ชื่อผู้ใช้</span><input class="input" name="username" value="<?= h($username) ?>" required autofocus autocomplete="username"></label>
       <label class="field"><span>รหัสผ่าน</span><input class="input" type="password" name="password" required autocomplete="current-password"></label>

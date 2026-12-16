@@ -502,3 +502,57 @@ function request_files_html(array $list): string
     }
     return $html . '</ul>';
 }
+
+/* ---------- share link (ลิงก์ตอบแบบฟอร์ม) ---------- */
+
+function new_share_token(): string
+{
+    return rtrim(strtr(base64_encode(random_bytes(12)), '+/', '-_'), '=');
+}
+
+/** Ensure the request has a share token; returns it (null when the column is not migrated yet). */
+function request_share_token(array $req): ?string
+{
+    if (!array_key_exists('share_token', $req)) {
+        return null;
+    }
+    if (!$req['share_token']) {
+        $req['share_token'] = new_share_token();
+        q('UPDATE requests SET share_token = ? WHERE id = ?', [$req['share_token'], $req['id']]);
+    }
+    return $req['share_token'];
+}
+
+/** Absolute URL of a route, for links that are copied and sent to people. */
+function absolute_url(string $route, array $params = []): string
+{
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost');
+    if (!preg_match('/^[A-Za-z0-9.\-]+(:\d+)?$/', $host)) {
+        $host = 'localhost';
+    }
+    $dir = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'))), '/');
+    return ($https ? 'https' : 'http') . '://' . $host . $dir . '/' . url($route, $params);
+}
+
+function share_url(string $token): string
+{
+    return absolute_url('answer', ['t' => $token]);
+}
+
+/** "Answering as" strip: makes clear which account is filling in the form. */
+function identity_bar(array $me, ?array $assignee = null, ?string $token = null): string
+{
+    $u = q_one('SELECT u.full_name, u.username, u.position, d.name AS dept FROM users u LEFT JOIN departments d ON d.id = u.department_id WHERE u.id = ?', [$me['id']]);
+    $meta = array_filter([$u['username'] ?? '', $u['position'] ?? '', $u['dept'] ?? '']);
+    $switch = url('logout', $token ? ['t' => $token] : []);
+    $html = '<div class="whoami' . ($assignee && (int) $assignee['user_id'] !== (int) $me['id'] ? ' whoami-proxy' : '') . '" role="note">'
+        . '<span class="avatar">' . h(initials($me['full_name'])) . '</span><div class="whoami-text">';
+    if ($assignee && (int) $assignee['user_id'] !== (int) $me['id']) {
+        $html .= '<small>คุณกำลังกรอกแทน</small><b>' . h($assignee['full_name']) . '</b><span>โดยบัญชี ' . h($me['full_name']) . ' (' . h(implode(' · ', $meta)) . ') — ระบบบันทึกว่าคุณเป็นผู้แก้ไข</span>';
+    } else {
+        $html .= '<small>กำลังตอบในนามของ</small><b>' . h($me['full_name']) . '</b><span>' . h(implode(' · ', $meta)) . '</span>';
+    }
+    $html .= '</div><a class="btn btn-sm btn-ghost" href="' . h($switch) . '">' . icon('logout', 15) . ' ไม่ใช่คุณ? เปลี่ยนบัญชี</a></div>';
+    return $html;
+}

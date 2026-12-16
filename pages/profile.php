@@ -23,6 +23,12 @@ if (is_post()) {
         q('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $me['id']]);
         audit('user.password', 'user', (int) $me['id']);
         flash('ok', 'เปลี่ยนรหัสผ่านแล้ว');
+        $next = $_SESSION['after_password'] ?? '';
+        unset($_SESSION['after_password']);
+        if (is_string($next) && preg_match('#index\.php\?r=[a-z_]+#', $next)) {
+            header('Location: ' . substr($next, strpos($next, 'index.php')));
+            exit;
+        }
         redirect('home');
     }
     redirect('profile');

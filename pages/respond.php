@@ -3,24 +3,40 @@ declare(strict_types=1);
 
 $me = require_login();
 $id = input_int('id');
+// preview: the form creator sees exactly what respondents will see; nothing is saved
+$preview = input_int('preview') > 0;
+if ($preview) {
+    if (!can_manage()) {
+        redirect('tasks');
+    }
+    $req = load_request_or_404(input_int('preview'));
+    if (is_post()) {
+        flash('info', 'นี่คือหน้าตัวอย่าง — ข้อมูลที่กรอกไม่ถูกบันทึก');
+        redirect('respond', ['preview' => $req['id']]);
+    }
+    $id = 0;
+    $a = ['id' => 0, 'request_id' => $req['id'], 'user_id' => $me['id'], 'full_name' => $me['full_name'], 'position' => '', 'scope_label' => '',
+        'note' => null, 'due_date' => null, 'status' => 'pending', 'last_saved_at' => null, 'review_note' => null, 'reviewed_at' => null];
+} else {
 $a = q_one('SELECT a.*, u.full_name, u.position FROM assignments a JOIN users u ON u.id = a.user_id WHERE a.id = ?', [$id]);
 if (!$a || !can_see_assignment($a)) {
     flash('error', 'ไม่พบงานนี้ หรือคุณไม่มีสิทธิ์เปิด');
     redirect('tasks');
 }
 $req = q_one('SELECT * FROM requests WHERE id = ?', [$a['request_id']]);
-if ($req['status'] === 'draft' && !can_manage()) {
+}
+if (!$preview && $req['status'] === 'draft' && !can_manage()) {
     flash('warn', 'คำขอนี้ยังไม่เปิดรับข้อมูล');
     redirect('tasks');
 }
 
 $isOwner = (int) $a['user_id'] === (int) $me['id'];
-$editable = $req['status'] === 'open' && in_array($a['status'], ['pending', 'draft', 'returned'], true) && ($isOwner || can_manage());
+$editable = $preview || $req['status'] === 'open' && in_array($a['status'], ['pending', 'draft', 'returned'], true) && ($isOwner || can_manage());
 $fields = request_fields((int) $req['id']);
 
 // previous round, for "pull last answers"
 $prev = null;
-if ($req['cloned_from']) {
+if (!$preview && $req['cloned_from']) {
     $prev = q_one("SELECT a.id, a.submitted_at, r.title, r.code FROM assignments a JOIN requests r ON r.id = a.request_id
         WHERE a.request_id = ? AND a.user_id = ? AND a.scope_label = ? AND a.status IN ('submitted','accepted')", [$req['cloned_from'], $a['user_id'], $a['scope_label']]);
 }
@@ -81,6 +97,11 @@ if (is_post()) {
         q('UPDATE assignments SET status = ?, last_saved_at = NOW() WHERE id = ?', [$newStatus, $id]);
         $pdo->commit();
 
+        if (($_SERVER['HTTP_X_AUTOSAVE'] ?? '') === '1' && $action === 'save') {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => true, 'at' => date('H:i')]);
+            exit;
+        }
         $uploadErrors = store_uploads($a);
         foreach ($uploadErrors as $ue) {
             flash('error', $ue);
@@ -112,11 +133,28 @@ $answers = load_answers($id);
 $atts = load_attachments($id);
 $fieldErrors = $_SESSION['field_errors'][$id] ?? [];
 unset($_SESSION['field_errors'][$id]);
-$events = q_all('SELECT e.*, u.full_name FROM assignment_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.assignment_id = ? ORDER BY e.id', [$id]);
+$events = $preview ? [] : q_all('SELECT e.*, u.full_name FROM assignment_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.assignment_id = ? ORDER BY e.id', [$id]);
+$qCount = count(array_filter($fields, static fn ($f) => $f['type'] !== 'section'));
+$qDone = 0;
+foreach ($fields as $f) {
+    if ($f['type'] === 'section') {
+        continue;
+    }
+    $v = $answers[(int) $f['id']]['value_text'] ?? '';
+    if ($f['type'] === 'file' ? !empty($atts[(int) $f['id']]) : ($v !== '' && $v !== '[]' && $v !== null)) {
+        $qDone++;
+    }
+}
 $due = $a['due_date'] ?: $req['due_date'];
 
 layout_start($req['title'], 'tasks');
-page_head($req['title'], h($req['code']) . ' · ' . ($isOwner ? 'งานของฉัน' : 'กรอกแทน ' . h($a['full_name'])), status_chip($a['status']));
+if ($preview) {
+    page_head($req['title'], h($req['code']) . ' · ตัวอย่างแบบฟอร์ม', '<a class="btn btn-sm" href="' . url('builder', ['id' => $req['id']]) . '">' . icon('back', 16) . ' กลับไปแก้แบบฟอร์ม</a>');
+    echo '<div class="preview-bar" role="note">' . icon('eye', 18) . '<div><b>โหมดตัวอย่าง</b> หน้านี้คือสิ่งที่ผู้ให้ข้อมูลจะเห็น ลองกรอก เพิ่มแถว หรือกดปุ่มได้ แต่ข้อมูลจะไม่ถูกบันทึก</div></div>';
+} else {
+    page_head($req['title'], h($req['code']) . ' · ' . ($isOwner ? 'งานของฉัน' : 'กรอกแทน ' . h($a['full_name'])), status_chip($a['status']));
+    echo identity_bar($me, $a, $req['share_token'] ?? null);
+}
 ?>
 <div class="respond">
   <div class="respond-main">
@@ -146,7 +184,7 @@ page_head($req['title'], h($req['code']) . ' · ' . ($isOwner ? 'งานขอ
     <?php endif; ?>
 
     <?php if ($editable): ?>
-    <form method="post" enctype="multipart/form-data" class="qform" id="qform" data-dirty-guard>
+    <form method="post" enctype="multipart/form-data" class="qform" id="qform" <?= $preview ? '' : 'data-dirty-guard data-autosave' ?>>
       <?= csrf_field() ?>
       <?php if (setting('privacy_notice')): ?><div class="privacy"><b>PDPA</b> <?= nl2br(h(setting('privacy_notice'))) ?></div><?php endif; ?>
     <?php else: ?>
@@ -272,9 +310,10 @@ page_head($req['title'], h($req['code']) . ' · ' . ($isOwner ? 'งานขอ
 
     <?php if ($editable): ?>
       <div class="actionbar">
-        <span class="actionbar-info"><?= $a['last_saved_at'] ? 'บันทึกล่าสุด ' . thai_date($a['last_saved_at'], true) : 'ยังไม่เคยบันทึก' ?></span>
+        <span class="actionbar-info"><span class="answered-meter" title="ข้อที่ตอบแล้ว"><b><?= $qDone ?></b>/<?= $qCount ?> ข้อ</span>
+          <span data-save-status><?= $preview ? 'ตัวอย่าง · ไม่บันทึก' : ($a['last_saved_at'] ? 'บันทึกล่าสุด ' . thai_date($a['last_saved_at'], true) : 'ยังไม่เคยบันทึก') ?></span></span>
         <input class="input input-sm" name="submit_note" placeholder="ข้อความถึงผู้ตรวจ (ถ้ามี)">
-        <button class="btn" type="submit" name="action" value="save">บันทึกร่าง</button>
+        <button class="btn" type="submit" name="action" value="save" title="เก็บคำตอบเท่าที่กรอกไว้ กลับมาทำต่อได้ ยังไม่ถือว่าส่ง"><?= icon('check', 16) ?> บันทึกไว้ก่อน (ยังไม่ส่ง)</button>
         <button class="btn btn-primary" type="submit" name="action" value="submit" data-confirm="ยืนยันส่งข้อมูล? หลังส่งจะแก้ไขได้เมื่อผู้ตรวจส่งกลับเท่านั้น"><?= icon('send', 16) ?> ส่งข้อมูล</button>
       </div>
     </form>
@@ -285,6 +324,14 @@ page_head($req['title'], h($req['code']) . ' · ' . ($isOwner ? 'งานขอ
   </div>
 
   <aside class="respond-side">
+    <?php if ($preview): ?>
+    <section class="card card-pad">
+      <h3 class="h3"><?= icon('eye') ?> ตัวอย่างสำหรับผู้สร้าง</h3>
+      <p class="small">ผู้ให้ข้อมูลจะเห็นแถบชื่อบัญชีของตัวเองด้านบน ประวัติการส่ง และช่องส่งข้อความถึงผู้ประสานตรงนี้</p>
+      <p class="small">คำถามทั้งหมด <b><?= $qCount ?></b> ข้อ · จำเป็น <b><?= count(array_filter($fields, static fn ($f) => $f['type'] !== 'section' && $f['is_required'])) ?></b> ข้อ</p>
+      <a class="btn btn-sm btn-block" href="<?= url('builder', ['id' => $req['id']]) ?>"><?= icon('pen', 16) ?> แก้แบบฟอร์ม</a>
+    </section>
+    <?php else: ?>
     <section class="card card-pad">
       <h3 class="h3">ประวัติ & ข้อความ</h3>
       <?php if (!$events): ?><p class="muted">ยังไม่มีความเคลื่อนไหว</p><?php endif; ?>
@@ -302,6 +349,7 @@ page_head($req['title'], h($req['code']) . ' · ' . ($isOwner ? 'งานขอ
       </form>
     </section>
     <?php if (can_manage()): ?><a class="btn btn-ghost btn-block" href="<?= url('submission', ['id' => $id]) ?>"><?= icon('eye', 16) ?> มุมมองผู้ตรวจ</a><?php endif; ?>
+    <?php endif; ?>
   </aside>
 </div>
 <template id="row-tpl-helper"></template>

@@ -196,6 +196,9 @@ function request_header(array $req, string $active): void
 {
     $kicker = h($req['code']) . ' · ปีงบประมาณ ' . h($req['fiscal_year']) . ($req['round_label'] ? ' · ' . h($req['round_label']) : '');
     $actions = status_chip($req['status'], 'req');
+    if (can_manage()) {
+        $actions = '<a class="btn btn-sm" href="' . url('respond', ['preview' => $req['id']]) . '" target="_blank" rel="noopener">' . icon('eye', 16) . ' ดูตัวอย่างแบบฟอร์ม</a> ' . $actions;
+    }
     page_head($req['title'], $kicker, $actions, $req['ovec_source'] ? 'ต้นเรื่อง: ' . h($req['ovec_source']) . ($req['ovec_ref'] ? ' (' . h($req['ovec_ref']) . ')' : '') : '');
     request_tabs($req, $active);
 }

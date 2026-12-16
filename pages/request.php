@@ -5,6 +5,19 @@ require_role('admin', 'coordinator', 'viewer');
 $id = input_int('id');
 $req = load_request_or_404($id);
 
+if (is_post() && can_manage() && in_array((string) input('share'), ['mode', 'reset'], true)) {
+    if (input('share') === 'reset') {
+        q('UPDATE requests SET share_token = ? WHERE id = ?', [new_share_token(), $id]);
+        audit('request.link_reset', 'request', $id);
+        flash('ok', 'สร้างลิงก์ใหม่แล้ว ลิงก์เดิมใช้ไม่ได้อีก');
+    } else {
+        $mode = input('link_mode') === 'open' ? 'open' : 'assigned';
+        q('UPDATE requests SET link_mode = ? WHERE id = ?', [$mode, $id]);
+        audit('request.link_mode', 'request', $id, ['mode' => $mode]);
+        flash('ok', $mode === 'open' ? 'ลิงก์นี้เปิดให้บุคลากรทุกคนที่เข้าสู่ระบบตอบได้แล้ว' : 'ลิงก์นี้ใช้ได้เฉพาะผู้ได้รับมอบหมาย');
+    }
+    redirect('request', ['id' => $id]);
+}
 if (is_post() && can_manage()) {
     $to = (string) input('set_status');
     if (in_array($to, ['open', 'closed', 'draft'], true)) {
@@ -95,6 +108,25 @@ request_header($req, 'request');
   </div>
 
   <aside>
+    <?php if (can_manage() && ($shareToken = request_share_token($req))): $link = share_url($shareToken); ?>
+    <section class="card card-pad sharecard">
+      <h3 class="h3"><?= icon('send') ?> ลิงก์ตอบแบบฟอร์ม</h3>
+      <p class="hint">ส่งลิงก์นี้ทาง LINE หรืออีเมลได้เหมือน Google Form ผู้รับต้องเข้าสู่ระบบก่อน ถ้าเข้าอยู่แล้วจะเข้าหน้ากรอกของตัวเองทันที และเห็นชัดว่ากำลังตอบในนามใคร</p>
+      <div class="sharelink">
+        <input class="input input-sm mono" id="sharelink" value="<?= h($link) ?>" readonly onclick="this.select()">
+        <button class="btn btn-sm btn-primary" type="button" data-copy="#sharelink"><?= icon('copy', 15) ?> คัดลอก</button>
+      </div>
+      <?php if ($req['status'] === 'draft'): ?><p class="hint warn-text">คำขอยังเป็น “ร่าง” — ผู้เปิดลิงก์จะเห็นว่ายังไม่เปิดรับ จนกว่าจะกดเปิดรับข้อมูล</p><?php endif; ?>
+      <form method="post" class="share-mode">
+        <?= csrf_field() ?><input type="hidden" name="share" value="mode">
+        <label class="opt"><input type="radio" name="link_mode" value="assigned" <?= $req['link_mode'] === 'assigned' ? 'checked' : '' ?> onchange="this.form.submit()"><span>เฉพาะผู้ได้รับมอบหมาย</span></label>
+        <label class="opt"><input type="radio" name="link_mode" value="open" <?= $req['link_mode'] === 'open' ? 'checked' : '' ?> onchange="this.form.submit()"><span>บุคลากรทุกคนที่มีบัญชี</span></label>
+        <noscript><button class="btn btn-sm">บันทึก</button></noscript>
+      </form>
+      <form method="post"><?= csrf_field() ?><input type="hidden" name="share" value="reset">
+        <button class="link-btn small" data-confirm="สร้างลิงก์ใหม่? ลิงก์เดิมที่ส่งไปแล้วจะใช้ไม่ได้">ยกเลิกลิงก์เดิมและสร้างใหม่</button></form>
+    </section>
+    <?php endif; ?>
     <section class="card card-pad">
       <h3 class="h3">รายละเอียดคำขอ</h3>
       <dl class="dl">
