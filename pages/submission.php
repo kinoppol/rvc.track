@@ -60,6 +60,7 @@ page_head($a['full_name'] . ($a['scope_label'] ? ' — ' . $a['scope_label'] : '
       <span>ส่งเมื่อ <?= thai_date($a['submitted_at'], true) ?></span>
       <span>แก้ไขล่าสุด <?= thai_date($a['last_saved_at'], true) ?></span>
     </div>
+    <?= proxy_source_html($a) ?>
     <div class="qform qform-ro">
       <?php $n = 0; foreach ($fields as $f): $fid = (int) $f['id'];
           if ($f['type'] === 'section'): ?>

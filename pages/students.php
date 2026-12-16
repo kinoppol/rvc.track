@@ -116,12 +116,12 @@ page_head('ข้อมูลนักเรียน ศธ.02', 'แหล่�
             <span class="ledger-title"><b><?= number_format((int) $im['row_count']) ?> ระเบียน · <?= count($files) ?> ไฟล์</b>
               <small>ส่งออก <?= thai_date($im['exported_on']) ?> · นำเข้า <?= thai_date($im['imported_at'], true) ?> โดย <?= h($im['full_name'] ?? '—') ?><?= $im['note'] ? ' · ' . h($im['note']) : '' ?></small>
               <small><?= h(implode(', ', array_map(static fn ($f) => $f['name'] . ' (' . number_format($f['rows']) . ')', $files))) ?></small>
-              <?php if ($warn): ?><details class="drill"><summary>ข้อสังเกต <?= count($warn) ?> รายการ</summary><ul class="plain small"><?php foreach ($warn as $w): ?><li><?= h($w) ?></li><?php endforeach; ?></ul></details><?php endif; ?>
             </span>
             <span><?php if ($im['is_active']): ?><span class="chip chip-assign-accepted">ใช้คำนวณอยู่</span><?php else: ?>
               <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="import_id" value="<?= (int) $im['id'] ?>"><button class="btn btn-sm" name="action" value="activate">ใช้ชุดนี้</button>
               <?php if (has_role('admin')): ?><button class="btn btn-sm btn-ghost" name="action" value="delete" data-confirm="ลบข้อมูลนักเรียนชุดที่ <?= (int) $im['id'] ?> ทั้งหมด?"><?= icon('trash', 16) ?></button><?php endif; ?></form>
             <?php endif; ?></span>
+            <?php if ($warn): ?><?= import_warnings_html($warn) ?><?php endif; ?>
           </div>
         <?php endforeach; ?>
       </div>

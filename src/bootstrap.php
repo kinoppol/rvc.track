@@ -12,7 +12,7 @@ if (PHP_VERSION_ID < 80200) {
 }
 
 define('APP_ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.6.0');
+define('APP_VERSION', '1.7.0');
 define('CONFIG_FILE', APP_ROOT . '/config/config.php');
 define('INSTALL_LOCK', APP_ROOT . '/config/install.lock');
 define('UPLOAD_DIR', APP_ROOT . '/storage/uploads');

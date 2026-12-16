@@ -56,6 +56,8 @@ request_header($req, 'request');
         <div class="btn-row">
           <?php if (can_manage()): ?><a class="btn btn-sm" href="<?= url('assign', ['id' => $id]) ?>"><?= icon('plus', 16) ?> มอบหมายเพิ่ม</a><?php endif; ?>
           <a class="btn btn-sm btn-ghost" href="<?= url('export', ['id' => $id]) ?>"><?= icon('download', 16) ?> ส่งออกข้อมูลรายละเอียด (CSV)</a>
+          <a class="btn btn-sm btn-ghost" href="<?= url('printform', ['id' => $id]) ?>" target="_blank" rel="noopener"><?= icon('print', 16) ?> พิมพ์แบบฟอร์มเปล่า</a>
+          <?php if ($pendingPeople): ?><a class="btn btn-sm btn-ghost" href="<?= url('printform', ['id' => $id, 'all' => 'pending']) ?>" target="_blank" rel="noopener" title="พิมพ์แบบฟอร์มพร้อมชื่อ คนละแผ่น สำหรับผู้ที่ยังไม่ส่ง"><?= icon('print', 16) ?> พิมพ์ให้ผู้ที่ยังไม่ส่ง (<?= count($pendingPeople) ?>)</a><?php endif; ?>
         </div>
       </div>
       <?= progress_strip($counts, $total) ?>
@@ -72,12 +74,12 @@ request_header($req, 'request');
           <?php foreach ($rows as $r): ?>
             <tr>
               <td><b><?= h($r['full_name']) ?></b><small class="block-sm"><?= h($r['position'] ?: $r['dept'] ?: '') ?></small></td>
-              <td><?= h($r['scope_label'] ?: '—') ?></td>
+              <td><?= h($r['scope_label'] ?: '—') ?><?php if (is_proxy_entry($r)): ?><br><span class="chip chip-proxy" title="<?= h(proxy_source_line($r)) ?>">กรอกแทน<?= $r['source_method'] ? ' · ' . h(source_methods()[$r['source_method']] ?? '') : '' ?></span><?php endif; ?></td>
               <td><?= status_chip($r['status']) ?><?= in_array($r['status'], ['pending', 'draft', 'returned'], true) && ($r['due_date'] ?: $req['due_date']) ? '<br>' . due_label($r['due_date'] ?: $req['due_date']) : '' ?></td>
               <td class="n"><?= (int) $r['answered'] ?>/<?= $fieldCount ?></td>
               <td class="n"><?= (int) $r['files'] ?: '<span class="muted">0</span>' ?></td>
               <td><small><?= $r['submitted_at'] ? 'ส่ง ' . thai_date($r['submitted_at'], true) : ($r['last_saved_at'] ? 'บันทึก ' . thai_date($r['last_saved_at'], true) : '—') ?></small></td>
-              <td class="actions"><a class="btn btn-sm <?= $r['status'] === 'submitted' ? 'btn-primary' : 'btn-ghost' ?>" href="<?= url('submission', ['id' => $r['id']]) ?>"><?= $r['status'] === 'submitted' ? 'ตรวจ' : 'ดู' ?></a></td>
+              <td class="actions"><?php if (can_manage() && $req['status'] === 'open' && in_array($r['status'], ['pending', 'draft', 'returned'], true)): ?><a class="btn btn-sm btn-ghost" href="<?= url('respond', ['id' => $r['id']]) ?>" title="กรอกข้อมูลแทนผู้นี้ (จากการสัมภาษณ์ ร่วมสำรวจ หรือแบบฟอร์มกระดาษ)"><?= icon('pen', 15) ?> กรอกแทน</a> <?php endif; ?><a class="btn btn-sm <?= $r['status'] === 'submitted' ? 'btn-primary' : 'btn-ghost' ?>" href="<?= url('submission', ['id' => $r['id']]) ?>"><?= $r['status'] === 'submitted' ? 'ตรวจ' : 'ดู' ?></a></td>
             </tr>
           <?php endforeach; ?>
           </tbody>

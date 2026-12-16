@@ -387,3 +387,51 @@ function active_student_import(): ?array
     }
     return $cache;
 }
+
+/**
+ * Import observations, made readable: duplicate student codes are grouped by file
+ * into a table with the codes as chips; anything else is a short list.
+ */
+function import_warnings_html(array $warn): string
+{
+    $dups = [];
+    $other = [];
+    foreach ($warn as $w) {
+        if (preg_match('/^รหัส (\S+) ซ้ำในไฟล์ (.+) \(ใช้ระเบียนล่าสุด\)$/u', (string) $w, $m)) {
+            $dups[$m[2]][] = $m[1];
+        } else {
+            $other[] = (string) $w;
+        }
+    }
+    $nDup = array_sum(array_map('count', $dups));
+    $parts = [];
+    if ($other) {
+        $parts[] = 'อื่น ๆ ' . count($other);
+    }
+    if ($nDup) {
+        $parts[] = 'รหัสซ้ำ ' . $nDup;
+    }
+    $html = '<details class="iwarn"><summary>' . icon('alert', 15) . ' ข้อสังเกต ' . count($warn) . ' รายการ <small>(' . h(implode(' · ', $parts)) . ')</small></summary><div class="iwarn-body">';
+    if ($other) {
+        $html .= '<ul class="iwarn-list">';
+        foreach ($other as $o) {
+            $html .= '<li>' . h($o) . '</li>';
+        }
+        $html .= '</ul>';
+    }
+    if ($dups) {
+        $html .= '<p class="iwarn-sub"><b>รหัสนักเรียนซ้ำในไฟล์เดียวกัน</b> — ระบบนับระเบียนล่าสุดของแต่ละรหัสเพียงครั้งเดียว ตรวจใน ศธ.02 ว่าเป็นการบันทึกซ้ำหรือไม่</p>'
+            . '<div class="tbl-wrap"><table class="grid grid-compact iwarn-tbl"><thead><tr><th>ไฟล์</th><th class="n">จำนวน</th><th>รหัสที่ซ้ำ</th></tr></thead><tbody>';
+        foreach ($dups as $file => $codes) {
+            $codes = array_values(array_unique($codes));
+            sort($codes);
+            $html .= '<tr><td class="iwarn-file">' . h($file) . '</td><td class="n">' . count($codes) . '</td><td><div class="code-chips">';
+            foreach ($codes as $c) {
+                $html .= '<code>' . h($c) . '</code>';
+            }
+            $html .= '</div></td></tr>';
+        }
+        $html .= '</tbody></table></div>';
+    }
+    return $html . '</div></details>';
+}

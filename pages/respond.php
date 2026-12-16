@@ -33,6 +33,8 @@ if (!$preview && $req['status'] === 'draft' && !can_manage()) {
 $isOwner = (int) $a['user_id'] === (int) $me['id'];
 $editable = $preview || $req['status'] === 'open' && in_array($a['status'], ['pending', 'draft', 'returned'], true) && ($isOwner || can_manage());
 $fields = request_fields((int) $req['id']);
+// a coordinator keying in data for the assignee (interview, joint survey, paper form …)
+$onBehalf = !$preview && !$isOwner && can_manage();
 
 // previous round, for "pull last answers"
 $prev = null;
@@ -95,6 +97,7 @@ if (is_post()) {
         }
         $newStatus = $a['status'] === 'pending' ? 'draft' : $a['status'];
         q('UPDATE assignments SET status = ?, last_saved_at = NOW() WHERE id = ?', [$newStatus, $id]);
+        $proxyErr = $onBehalf ? save_proxy_source($a, $me, $_POST) : null;
         $pdo->commit();
 
         if (($_SERVER['HTTP_X_AUTOSAVE'] ?? '') === '1' && $action === 'save') {
@@ -110,6 +113,10 @@ if (is_post()) {
             audit('assignment.edit_on_behalf', 'assignment', $id);
         }
 
+        if ($action === 'submit' && $proxyErr) {
+            flash('error', 'บันทึกร่างไว้แล้ว แต่ยังส่งไม่ได้ — ' . $proxyErr);
+            redirect('respond', ['id' => $id]);
+        }
         if ($action === 'submit') {
             $errs = validate_answers($fields, load_answers($id), load_attachments($id));
             if ($errs) {
@@ -118,7 +125,12 @@ if (is_post()) {
                 redirect('respond', ['id' => $id]);
             }
             q("UPDATE assignments SET status = 'submitted', submitted_at = NOW() WHERE id = ?", [$id]);
-            assignment_event($id, 'submitted', trim((string) input('submit_note')) ?: null);
+            $subMsg = trim((string) input('submit_note'));
+            if ($onBehalf) {
+                $fresh = q_one('SELECT * FROM assignments WHERE id = ?', [$id]);
+                $subMsg = trim(proxy_source_line($fresh) . ($subMsg !== '' ? "\n" . $subMsg : ''));
+            }
+            assignment_event($id, 'submitted', $subMsg !== '' ? mb_substr($subMsg, 0, 2000) : null);
             audit('assignment.submit', 'assignment', $id);
             flash('ok', 'ส่งข้อมูลแล้ว ขอบคุณครับ/ค่ะ — งานติดตามฯ จะตรวจรับ หากต้องแก้ไขจะแจ้งกลับในหน้านี้');
             redirect($isOwner ? 'tasks' : 'request', $isOwner ? [] : ['id' => $req['id']]);
@@ -152,7 +164,8 @@ if ($preview) {
     page_head($req['title'], h($req['code']) . ' · ตัวอย่างแบบฟอร์ม', '<a class="btn btn-sm" href="' . url('builder', ['id' => $req['id']]) . '">' . icon('back', 16) . ' กลับไปแก้แบบฟอร์ม</a>');
     echo '<div class="preview-bar" role="note">' . icon('eye', 18) . '<div><b>โหมดตัวอย่าง</b> หน้านี้คือสิ่งที่ผู้ให้ข้อมูลจะเห็น ลองกรอก เพิ่มแถว หรือกดปุ่มได้ แต่ข้อมูลจะไม่ถูกบันทึก</div></div>';
 } else {
-    page_head($req['title'], h($req['code']) . ' · ' . ($isOwner ? 'งานของฉัน' : 'กรอกแทน ' . h($a['full_name'])), status_chip($a['status']));
+    page_head($req['title'], h($req['code']) . ' · ' . ($isOwner ? 'งานของฉัน' : 'กรอกแทน ' . h($a['full_name'])), status_chip($a['status'])
+        . ' <a class="btn btn-sm btn-ghost hide-sm" href="' . url('printform', ['id' => $req['id'], 'a' => $id]) . '" target="_blank" rel="noopener">' . icon('print', 16) . ' พิมพ์แบบฟอร์มกระดาษ</a>');
     echo identity_bar($me, $a, $req['share_token'] ?? null);
 }
 ?>
@@ -175,6 +188,8 @@ if ($preview) {
       <div class="callout callout-returned"><b>ส่งกลับให้แก้ไข</b> <?= thai_date($a['reviewed_at'], true) ?><p><?= nl2br(h($a['review_note'])) ?></p></div>
     <?php endif; ?>
 
+    <?php if (!$onBehalf && !$preview): ?><?= proxy_source_html($a) ?><?php endif; ?>
+
     <?php if ($editable && $prev && !$answers): ?>
       <form method="post" class="callout callout-info">
         <?= csrf_field() ?><input type="hidden" name="action" value="prefill">
@@ -186,6 +201,25 @@ if ($preview) {
     <?php if ($editable): ?>
     <form method="post" enctype="multipart/form-data" class="qform" id="qform" <?= $preview ? '' : 'data-dirty-guard data-autosave' ?>>
       <?= csrf_field() ?>
+      <?php if ($onBehalf): $sm = (string) ($a['source_method'] ?? ''); ?>
+        <fieldset class="proxy-box">
+          <legend><?= icon('pen', 16) ?> กรอกแทน <?= h($a['full_name']) ?></legend>
+          <p class="small">ระบุที่มาของข้อมูล เพื่อให้ตรวจสอบย้อนกลับได้ว่าตัวเลขชุดนี้ได้มาจากใครและด้วยวิธีใด (จำเป็นก่อนกดส่ง)</p>
+          <div class="proxy-grid">
+            <label class="field"><span>ได้ข้อมูลจาก <i class="req">*</i></span><input class="input" name="source_person" maxlength="191" value="<?= h($a['source_person'] ?? $a['full_name']) ?>" placeholder="ชื่อผู้ให้ข้อมูล"></label>
+            <label class="field"><span>วันที่ได้ข้อมูล</span><input class="input" type="date" name="source_date" value="<?= h($a['source_date'] ?? date('Y-m-d')) ?>"></label>
+          </div>
+          <div class="field"><span>วิธีได้ข้อมูล <i class="req">*</i></span>
+            <div class="opts">
+              <?php foreach (source_methods() as $k => $lbl): ?>
+                <label class="opt"><input type="radio" name="source_method" value="<?= $k ?>" <?= $sm === $k ? 'checked' : '' ?>><span><?= h($lbl) ?></span></label>
+              <?php endforeach; ?>
+            </div>
+          </div>
+          <label class="field"><span>หมายเหตุ <small class="muted">(เช่น เลขที่แบบฟอร์มกระดาษ สถานที่สำรวจ ผู้ร่วมสำรวจ)</small></span><input class="input" name="source_note" maxlength="500" value="<?= h($a['source_note'] ?? '') ?>"></label>
+          <p class="hint">ถ้าได้ข้อมูลจากแบบฟอร์มกระดาษ แนบภาพถ่ายหรือสแกนแบบฟอร์มไว้ที่ “เอกสารประกอบอื่น ๆ” ท้ายหน้า · <a href="<?= url('printform', ['id' => $req['id'], 'a' => $id]) ?>" target="_blank" rel="noopener">พิมพ์แบบฟอร์มกระดาษของคนนี้</a></p>
+        </fieldset>
+      <?php endif; ?>
       <?php if (setting('privacy_notice')): ?><div class="privacy"><b>PDPA</b> <?= nl2br(h(setting('privacy_notice'))) ?></div><?php endif; ?>
     <?php else: ?>
     <div class="qform qform-ro">
@@ -248,7 +282,7 @@ if ($preview) {
                       <tr>
                         <td class="rowno"><?= $ri + 1 ?></td>
                         <?php foreach ($cols as $c): $cv = $r[$c['key']] ?? ''; $nm = 'f' . $fid . '[' . $ri . '][' . $c['key'] . ']'; ?>
-                          <td class="<?= $c['type'] === 'number' ? 'n' : '' ?>">
+                          <td class="<?= $c['type'] === 'number' ? 'n' : '' ?>" data-label="<?= h($c['label'] . ($c['unit'] ? ' (' . $c['unit'] . ')' : '')) ?>">
                             <?php if ($c['type'] === 'choice'): ?>
                               <select class="input" name="<?= h($nm) ?>"><option value=""></option><?php foreach ($c['options'] as $o): ?><option <?= (string) $cv === $o ? 'selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select>
                             <?php elseif ($c['type'] === 'number'): ?>
@@ -265,7 +299,7 @@ if ($preview) {
                     <?php endforeach; ?>
                   </tbody>
                   <tfoot><tr><td class="rowno">Σ</td>
-                    <?php foreach ($cols as $c): ?><td class="n"><?= $c['type'] === 'number' ? '<output data-total="' . h($c['key']) . '">0</output>' : '' ?></td><?php endforeach; ?>
+                    <?php foreach ($cols as $c): ?><td class="n<?= $c['type'] === 'number' ? '' : ' tf-empty' ?>" data-label="รวม<?= h($c['label']) ?>"><?= $c['type'] === 'number' ? '<output data-total="' . h($c['key']) . '">0</output>' : '' ?></td><?php endforeach; ?>
                     <td></td></tr></tfoot>
                 </table>
                 </div>
@@ -330,6 +364,7 @@ if ($preview) {
       <p class="small">ผู้ให้ข้อมูลจะเห็นแถบชื่อบัญชีของตัวเองด้านบน ประวัติการส่ง และช่องส่งข้อความถึงผู้ประสานตรงนี้</p>
       <p class="small">คำถามทั้งหมด <b><?= $qCount ?></b> ข้อ · จำเป็น <b><?= count(array_filter($fields, static fn ($f) => $f['type'] !== 'section' && $f['is_required'])) ?></b> ข้อ</p>
       <a class="btn btn-sm btn-block" href="<?= url('builder', ['id' => $req['id']]) ?>"><?= icon('pen', 16) ?> แก้แบบฟอร์ม</a>
+      <a class="btn btn-sm btn-ghost btn-block" href="<?= url('printform', ['id' => $req['id']]) ?>" target="_blank" rel="noopener"><?= icon('print', 16) ?> พิมพ์แบบฟอร์มเปล่า</a>
     </section>
     <?php else: ?>
     <section class="card card-pad">
@@ -348,6 +383,7 @@ if ($preview) {
         <button class="btn btn-sm" type="submit"><?= icon('chat', 16) ?> ส่งข้อความ</button>
       </form>
     </section>
+    <a class="btn btn-ghost btn-block" href="<?= url('printform', ['id' => $req['id'], 'a' => $id]) ?>" target="_blank" rel="noopener"><?= icon('print', 16) ?> พิมพ์แบบฟอร์มกระดาษ</a>
     <?php if (can_manage()): ?><a class="btn btn-ghost btn-block" href="<?= url('submission', ['id' => $id]) ?>"><?= icon('eye', 16) ?> มุมมองผู้ตรวจ</a><?php endif; ?>
     <?php endif; ?>
   </aside>

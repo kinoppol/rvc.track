@@ -556,3 +556,63 @@ function identity_bar(array $me, ?array $assignee = null, ?string $token = null)
     $html .= '</div><a class="btn btn-sm btn-ghost" href="' . h($switch) . '">' . icon('logout', 15) . ' ไม่ใช่คุณ? เปลี่ยนบัญชี</a></div>';
     return $html;
 }
+
+/* ---------- entering data on someone's behalf ---------- */
+
+function source_methods(): array
+{
+    return ['interview' => 'สัมภาษณ์', 'survey' => 'ร่วมสำรวจ', 'paper' => 'แบบฟอร์มกระดาษ', 'phone' => 'โทรศัพท์ / ข้อความ', 'other' => 'อื่น ๆ'];
+}
+
+/** True when a coordinator (not the assignee) has keyed in this assignment's data. */
+function is_proxy_entry(array $a): bool
+{
+    return !empty($a['entered_by']) && (int) $a['entered_by'] !== (int) $a['user_id'];
+}
+
+/** One-line provenance: "กรอกแทนโดย X · ข้อมูลจาก Y · วิธี: แบบฟอร์มกระดาษ · 16 ธ.ค. 2569". */
+function proxy_source_line(array $a): string
+{
+    if (!is_proxy_entry($a)) {
+        return '';
+    }
+    $by = (string) (q_val('SELECT full_name FROM users WHERE id = ?', [(int) $a['entered_by']]) ?: 'ผู้ประสาน');
+    $parts = ['กรอกแทนโดย ' . $by];
+    if (!empty($a['source_person'])) {
+        $parts[] = 'ข้อมูลจาก ' . $a['source_person'];
+    }
+    if (!empty($a['source_method'])) {
+        $parts[] = 'วิธี: ' . (source_methods()[$a['source_method']] ?? $a['source_method']);
+    }
+    if (!empty($a['source_date'])) {
+        $parts[] = 'เมื่อ ' . thai_date($a['source_date']);
+    }
+    return implode(' · ', $parts);
+}
+
+function proxy_source_html(array $a): string
+{
+    $line = proxy_source_line($a);
+    if ($line === '') {
+        return '';
+    }
+    return '<div class="proxy-note">' . icon('pen', 16) . '<div><b>ข้อมูลชุดนี้กรอกแทนผู้ได้รับมอบหมาย</b><span>' . h($line) . '</span>'
+        . (!empty($a['source_note']) ? '<small>' . h($a['source_note']) . '</small>' : '') . '</div></div>';
+}
+
+/** Save who keyed the data in and where it came from. Returns an error message for submit when incomplete. */
+function save_proxy_source(array $a, array $me, array $post): ?string
+{
+    $method = (string) ($post['source_method'] ?? '');
+    $method = isset(source_methods()[$method]) ? $method : null;
+    $person = trim(mb_substr((string) ($post['source_person'] ?? ''), 0, 191));
+    $date = (string) ($post['source_date'] ?? '');
+    $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && strtotime($date) ? $date : null;
+    $note = trim(mb_substr((string) ($post['source_note'] ?? ''), 0, 500));
+    q('UPDATE assignments SET entered_by = ?, source_person = ?, source_method = ?, source_date = ?, source_note = ? WHERE id = ?',
+        [$me['id'], $person !== '' ? $person : null, $method, $date, $note !== '' ? $note : null, $a['id']]);
+    if ($person === '' || $method === null) {
+        return 'กรอกแทน: ระบุว่าข้อมูลได้มาจากใคร และได้มาด้วยวิธีใด';
+    }
+    return null;
+}
