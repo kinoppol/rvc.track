@@ -128,6 +128,7 @@ page_head($req['title'], h($req['code']) . ' · ' . ($isOwner ? 'งานขอ
         <div><small>กำหนดส่งในระบบนี้</small><p><?= due_label($due) ?></p></div>
         <?php if ($a['scope_label']): ?><div><small>ขอบเขตที่คุณรับผิดชอบ</small><p><b><?= h($a['scope_label']) ?></b></p></div><?php endif; ?>
       </div>
+      <?php if ($srcFiles = request_files((int) $req['id'])): ?><div class="srcbox"><small>สำเนาต้นเรื่อง</small><?= request_files_html($srcFiles) ?></div><?php endif; ?>
       <?php if ($a['note']): ?><div class="brief-note"><small>หมายเหตุจากผู้มอบหมาย</small><?= nl2br(h($a['note'])) ?></div><?php endif; ?>
       <?php if ($req['description'] && $req['purpose']): ?><details class="brief-more"><summary>คำชี้แจงเพิ่มเติม</summary><div class="prose"><?= nl2br(h($req['description'])) ?></div></details><?php endif; ?>
     </section>

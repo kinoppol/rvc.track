@@ -129,7 +129,7 @@ page_head('ข้อมูลนักเรียน ศธ.02', 'แหล่�
   </div>
 
   <aside>
-    <form method="post" enctype="multipart/form-data" class="card card-pad">
+    <form method="post" enctype="multipart/form-data" class="card card-pad" data-busy-overlay="กำลังนำเข้าข้อมูล ศธ.02" data-busy-steps="อัปโหลดไฟล์ Excel|อ่านแถวข้อมูลนักเรียน|แฮชเลขบัตรประชาชน (ไม่เก็บเลขจริง)|บันทึกลงฐานข้อมูล">
       <?= csrf_field() ?><input type="hidden" name="action" value="import">
       <h3 class="h3"><?= icon('download', 16) ?> นำเข้าไฟล์ ศธ.02</h3>
       <p class="hint">เลือกได้หลายไฟล์พร้อมกัน เช่น กำลังศึกษา / พักการเรียน / พ้นสภาพ / ลาออก / สำเร็จการศึกษา — ระบบรวมเป็นชุดเดียว</p>

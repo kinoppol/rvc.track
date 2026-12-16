@@ -109,6 +109,7 @@ request_header($req, 'request');
         <?php endif; ?>
       </dl>
       <?php if ($req['purpose']): ?><p class="small"><b>ใช้เพื่อ</b> <?= nl2br(h($req['purpose'])) ?></p><?php endif; ?>
+      <?php if ($srcFiles = request_files((int) $req['id'])): ?><div class="srcbox"><small class="muted">สำเนาต้นเรื่อง</small><?= request_files_html($srcFiles) ?></div><?php endif; ?>
       <?php if (can_manage()): ?>
         <div class="btn-row">
           <a class="btn btn-sm btn-ghost" href="<?= url('request_form', ['id' => $id]) ?>"><?= icon('pen', 16) ?> แก้ไข / ทำสำเนา</a>

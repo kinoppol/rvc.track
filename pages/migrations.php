@@ -51,10 +51,10 @@ page_head('Migrations', 'การปรับปรุงโครงสร้�
 </section>
 
 <div class="btn-row block">
-  <form method="post" class="inline"><?= csrf_field() ?><button class="btn btn-primary" name="action" value="migrate" <?= $pending ? '' : 'disabled' ?>><?= icon('db', 16) ?> รัน migration ที่ค้าง (<?= count($pending) ?>)</button></form>
+  <form method="post" class="inline" data-busy-overlay="กำลังปรับโครงสร้างฐานข้อมูล" data-busy-steps="อ่านไฟล์ migration ที่ค้าง|ปรับโครงสร้างตาราง|บันทึกผลการปรับ"><?= csrf_field() ?><button class="btn btn-primary" name="action" value="migrate" <?= $pending ? '' : 'disabled' ?>><?= icon('db', 16) ?> รัน migration ที่ค้าง (<?= count($pending) ?>)</button></form>
   <details class="drill inline-drill">
     <summary class="btn btn-ghost">ย้อนกลับ batch ล่าสุด…</summary>
-    <form method="post" class="card card-pad card-danger">
+    <form method="post" class="card card-pad card-danger" data-busy-overlay="กำลังย้อนกลับ migration" data-busy-steps="เรียกส่วน down ของแต่ละไฟล์|บันทึกผล">
       <?= csrf_field() ?><input type="hidden" name="action" value="rollback">
       <p class="hint">เรียกส่วน <code>down</code> ของทุกไฟล์ใน batch <?= $lastBatch ?> — อาจลบตารางและข้อมูล ใช้เมื่อจำเป็นเท่านั้น</p>
       <label class="field"><span>พิมพ์ <code>ROLLBACK</code> เพื่อยืนยัน</span><input class="input mono" name="confirm" autocomplete="off"></label>

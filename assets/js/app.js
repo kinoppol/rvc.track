@@ -142,4 +142,72 @@
     const apply = () => { t.hidden = c.checked; $$('input', t).forEach((i) => { i.disabled = c.checked; }); };
     c.addEventListener('change', apply); apply();
   });
+
+  /* busy overlay for long POSTs (system update, migrations, imports).
+     The form posts normally; the page stays until the server redirects back,
+     so the overlay fills that wait. Steps are estimated by time, not real progress. */
+  (function () {
+    let overlay = null, tick = null, stepTick = null;
+    function build() {
+      overlay = document.createElement('div');
+      overlay.className = 'busy-overlay';
+      overlay.hidden = true;
+      overlay.setAttribute('role', 'alertdialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-live', 'polite');
+      overlay.innerHTML =
+        '<div class="busy-box">' +
+          '<div class="busy-orbit" aria-hidden="true"><span class="busy-ring"></span><span class="busy-dot d1"></span><span class="busy-dot d2"></span><span class="busy-dot d3"></span></div>' +
+          '<p class="busy-title"></p>' +
+          '<ol class="busy-steps"></ol>' +
+          '<div class="busy-bar" aria-hidden="true"></div>' +
+          '<div class="busy-meta">ผ่านไป <b class="busy-time">0:00</b> นาที</div>' +
+          '<div class="busy-warn">กรุณาอย่าปิดหรือรีเฟรชหน้านี้จนกว่าจะเสร็จ</div>' +
+        '</div>';
+      document.body.appendChild(overlay);
+    }
+    function show(form) {
+      if (!overlay) build();
+      const steps = (form.dataset.busySteps || 'กำลังดำเนินการ').split('|');
+      const list = overlay.querySelector('.busy-steps');
+      const timeEl = overlay.querySelector('.busy-time');
+      const warnEl = overlay.querySelector('.busy-warn');
+      overlay.querySelector('.busy-title').textContent = form.dataset.busyOverlay || 'กำลังดำเนินการ';
+      warnEl.textContent = 'กรุณาอย่าปิดหรือรีเฟรชหน้านี้จนกว่าจะเสร็จ';
+      warnEl.classList.remove('is-late');
+      list.innerHTML = '';
+      steps.forEach(function (t) { const li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
+      const items = Array.from(list.children);
+      let i = 0;
+      const mark = function () { items.forEach(function (li, k) { li.className = k < i ? 'done' : (k === i ? 'now' : ''); }); };
+      mark();
+      overlay.hidden = false;
+      document.body.classList.add('is-busy');
+      const start = Date.now();
+      tick = setInterval(function () {
+        const s = Math.floor((Date.now() - start) / 1000);
+        timeEl.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+        if (s === 90) { warnEl.textContent = 'ใช้เวลานานกว่าปกติ (เครือข่ายช้าหรือข้อมูลมาก) ระบบยังทำงานอยู่ กรุณารอ'; warnEl.classList.add('is-late'); }
+        if (s === 320) warnEl.textContent = 'เกินเวลาที่กำหนด หากหน้าไม่เปลี่ยน ให้เปิดหน้านี้ใหม่เพื่อดูผลล่าสุด';
+      }, 1000);
+      // move on every ~6 s and stay on the last step (never loop back)
+      stepTick = setInterval(function () { if (i < items.length - 1) { i++; mark(); } }, 6000);
+      // disable only after the submit is under way, so the button's name/value is still posted
+      form.querySelectorAll('button, input[type=submit]').forEach(function (b) { b.disabled = true; });
+    }
+    function hide() {
+      clearInterval(tick); clearInterval(stepTick);
+      if (overlay) overlay.hidden = true;
+      document.body.classList.remove('is-busy');
+      document.querySelectorAll('form[data-busy-overlay] [disabled]').forEach(function (b) { if (!b.hasAttribute('data-keep-disabled')) b.disabled = false; });
+    }
+    document.querySelectorAll('form[data-busy-overlay] [disabled]').forEach(function (b) { b.setAttribute('data-keep-disabled', ''); });
+    document.addEventListener('submit', function (e) {
+      const form = e.target.closest && e.target.closest('form[data-busy-overlay]');
+      if (!form) return;
+      // let other handlers (confirm boxes, validation) decide first
+      setTimeout(function () { if (!e.defaultPrevented) show(form); }, 0);
+    });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) hide(); });
+  })();
 })();

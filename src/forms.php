@@ -388,3 +388,117 @@ function clone_request(int $sourceId, bool $withAssignments, array $overrides = 
     audit('request.clone', 'request', $newId, ['from' => $sourceId]);
     return $newId;
 }
+
+/* ---------- source documents (สำเนาต้นเรื่อง) of a request ---------- */
+
+function request_source_types(): array
+{
+    return array_intersect_key(allowed_upload_types(), array_flip(['pdf', 'jpg', 'jpeg', 'png', 'webp', 'docx', 'xlsx', 'xls']));
+}
+
+/** @return array{0: int, 1: string[]} [stored count, error messages] from $_FILES['source_files'][] */
+function store_request_files(int $requestId): array
+{
+    $errors = [];
+    $count = 0;
+    $f = $_FILES['source_files'] ?? null;
+    if (!$f || !is_array($f['name'] ?? null)) {
+        return [0, []];
+    }
+    $maxBytes = max(1, (int) setting('upload_max_mb', '10')) * 1048576;
+    $types = request_source_types();
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    foreach ($f['name'] as $i => $orig) {
+        $err = $f['error'][$i] ?? UPLOAD_ERR_NO_FILE;
+        if ($err === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+        $orig = basename((string) $orig);
+        if ($err !== UPLOAD_ERR_OK) {
+            $errors[] = "อัปโหลด \"{$orig}\" ไม่สำเร็จ (รหัส {$err}) — ไฟล์อาจใหญ่เกินที่เซิร์ฟเวอร์กำหนด";
+            continue;
+        }
+        $tmp = $f['tmp_name'][$i];
+        $size = (int) $f['size'][$i];
+        $ext = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
+        if (!isset($types[$ext])) {
+            $errors[] = "ไม่รับไฟล์ชนิด .{$ext} ({$orig}) — รับ " . implode(', ', array_keys($types));
+            continue;
+        }
+        if ($size > $maxBytes) {
+            $errors[] = "\"{$orig}\" ใหญ่เกิน " . setting('upload_max_mb', '10') . ' MB';
+            continue;
+        }
+        $mime = (string) $finfo->file($tmp);
+        if (!in_array($mime, $types[$ext], true)) {
+            $errors[] = "\"{$orig}\" มีเนื้อไฟล์ไม่ตรงกับนามสกุล ({$mime})";
+            continue;
+        }
+        $sub = 'requests/' . date('Y/m');
+        $dir = UPLOAD_DIR . '/' . $sub;
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            $errors[] = 'สร้างโฟลเดอร์เก็บไฟล์ไม่ได้ — ตรวจสิทธิ์ storage/uploads';
+            continue;
+        }
+        $stored = $sub . '/' . bin2hex(random_bytes(16)) . '.' . $ext;
+        if (!move_uploaded_file($tmp, UPLOAD_DIR . '/' . $stored)) {
+            $errors[] = "บันทึก \"{$orig}\" ไม่สำเร็จ";
+            continue;
+        }
+        q('INSERT INTO request_files (request_id, original_name, stored_name, mime, size_bytes, sha256, uploaded_by) VALUES (?,?,?,?,?,?,?)', [
+            $requestId, mb_substr($orig, 0, 255), $stored, $mime, $size, hash_file('sha256', UPLOAD_DIR . '/' . $stored), user_id(),
+        ]);
+        $count++;
+    }
+    if ($count) {
+        audit('request.file_add', 'request', $requestId, ['count' => $count]);
+    }
+    return [$count, $errors];
+}
+
+function request_files(int $requestId): array
+{
+    try {
+        return q_all('SELECT * FROM request_files WHERE request_id = ? ORDER BY id', [$requestId]);
+    } catch (Throwable $e) {
+        return []; // table not migrated yet
+    }
+}
+
+function delete_request_file(int $id, int $requestId): void
+{
+    $f = q_one('SELECT * FROM request_files WHERE id = ? AND request_id = ?', [$id, $requestId]);
+    if (!$f) {
+        return;
+    }
+    $path = UPLOAD_DIR . '/' . $f['stored_name'];
+    if (is_file($path) && str_starts_with(realpath($path) ?: '', realpath(UPLOAD_DIR) ?: '//')) {
+        @unlink($path);
+    }
+    q('DELETE FROM request_files WHERE id = ?', [$id]);
+    audit('request.file_delete', 'request', $requestId, ['name' => $f['original_name']]);
+}
+
+/** Who may open a request's source documents: managers/viewers, or anyone assigned to it. */
+function can_see_request_files(int $requestId): bool
+{
+    if (can_view_all()) {
+        return true;
+    }
+    return (bool) q_val("SELECT COUNT(*) FROM assignments a JOIN requests r ON r.id = a.request_id
+        WHERE a.request_id = ? AND a.user_id = ? AND r.status <> 'draft'", [$requestId, user_id()]);
+}
+
+function request_files_html(array $list): string
+{
+    if (!$list) {
+        return '';
+    }
+    $html = '<ul class="files srcfiles">';
+    foreach ($list as $f) {
+        $ext = strtoupper(pathinfo($f['original_name'], PATHINFO_EXTENSION));
+        $html .= '<li><span class="filetype filetype-' . h(strtolower($ext)) . '">' . h($ext) . '</span><a href="' . url('reqfile', ['id' => $f['id']]) . '" target="_blank" rel="noopener">'
+            . h($f['original_name']) . '</a> <small>' . format_bytes((int) $f['size_bytes']) . '</small></li>';
+    }
+    return $html . '</ul>';
+}

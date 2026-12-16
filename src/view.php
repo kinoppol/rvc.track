@@ -74,6 +74,7 @@ function layout_start(string $title, string $active = '', array $opts = []): voi
             $nav[] = ['departments', 'building', 'ฝ่าย / งาน', null];
             $nav[] = ['settings', 'gear', 'ตั้งค่าระบบ', null];
             $nav[] = ['migrations', 'db', 'Migrations', null];
+            $nav[] = ['update', 'repeat', 'อัปเดตระบบ', null];
             $nav[] = ['audit', 'log', 'บันทึกการใช้งาน', null];
         }
     }

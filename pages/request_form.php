@@ -33,6 +33,9 @@ if (is_post()) {
         foreach (q_all('SELECT at.* FROM attachments at JOIN assignments a ON a.id = at.assignment_id WHERE a.request_id = ?', [$id]) as $at) {
             @unlink(UPLOAD_DIR . '/' . $at['stored_name']);
         }
+        foreach (request_files($id) as $rf) {
+            @unlink(UPLOAD_DIR . '/' . $rf['stored_name']);
+        }
         q('DELETE FROM requests WHERE id = ?', [$id]);
         audit('request.delete', 'request', $id, ['code' => $req['code'], 'title' => $req['title']]);
         flash('ok', 'ลบคำขอ ' . $req['code'] . ' แล้ว');
@@ -59,10 +62,23 @@ if (is_post()) {
         flash('error', 'กรุณาระบุชื่อเรื่อง');
         redirect('request_form', $id ? ['id' => $id] : []);
     }
+    $fileNote = static function (int $rid): void {
+        [$n, $errs] = store_request_files($rid);
+        foreach ($errs as $e) {
+            flash('warn', $e);
+        }
+        if ($n) {
+            flash('info', 'แนบสำเนาต้นเรื่องแล้ว ' . $n . ' ไฟล์');
+        }
+    };
     if ($req) {
         $sets = implode(', ', array_map(static fn ($k) => "$k = ?", array_keys($data)));
         q("UPDATE requests SET $sets WHERE id = ?", [...array_values($data), $id]);
         audit('request.update', 'request', $id, ['status' => $data['status']]);
+        foreach ((array) ($_POST['remove_file'] ?? []) as $fid) {
+            delete_request_file((int) $fid, $id);
+        }
+        $fileNote($id);
         if ($req['status'] !== $data['status'] && $data['status'] === 'open') {
             flash('ok', 'เปิดรับข้อมูลแล้ว ผู้ได้รับมอบหมายจะเห็นงานนี้ในหน้า “งานของฉัน”');
         } else {
@@ -77,6 +93,7 @@ if (is_post()) {
     q("INSERT INTO requests ($cols) VALUES ($qs)", array_values($data));
     $newId = (int) db()->lastInsertId();
     audit('request.create', 'request', $newId);
+    $fileNote($newId);
     flash('ok', 'สร้างคำขอแล้ว ขั้นต่อไป: ออกแบบฟอร์มรายละเอียดที่บุคลากรจะกรอก');
     redirect('builder', ['id' => $newId]);
 }
@@ -91,13 +108,26 @@ if ($req) {
     page_head('สร้างคำขอข้อมูล', 'ขั้นที่ ๑ จาก ๔ · บันทึกต้นเรื่อง', '', 'บันทึกว่าใครขอ ขอเพื่ออะไร และต้องส่งเมื่อไร — ข้อความ “ข้อมูลนี้ใช้ทำอะไร” จะแสดงให้ผู้กรอกทุกคนเห็น');
 }
 ?>
-<form method="post" class="card card-pad form-grid">
+<form method="post" enctype="multipart/form-data" class="card card-pad form-grid">
   <?= csrf_field() ?>
   <input type="hidden" name="id" value="<?= (int) $id ?>">
   <label class="field span-2"><span>ชื่อเรื่อง (ตามที่ สอศ. ใช้) *</span><input class="input input-lg" name="title" value="<?= h($r['title']) ?>" required placeholder="เช่น แบบสำรวจครุภัณฑ์คอมพิวเตอร์ของสถานศึกษาภาครัฐ"></label>
   <label class="field"><span>ต้นเรื่อง / หน่วยงานที่ขอ</span><input class="input" name="ovec_source" value="<?= h($r['ovec_source']) ?>"></label>
   <label class="field"><span>เลขที่หนังสือ / อ้างอิง</span><input class="input" name="ovec_ref" value="<?= h($r['ovec_ref']) ?>" placeholder="ศธ 0601/ว..."></label>
   <label class="field span-2"><span>ลิงก์แบบฟอร์มหรือระบบของ สอศ.</span><input class="input" type="url" name="ovec_url" value="<?= h($r['ovec_url']) ?>" placeholder="https://forms.gle/... หรือ ลิงก์ระบบ EMVS"></label>
+  <div class="field span-2">
+    <span>สำเนาต้นเรื่อง (หนังสือ สอศ. / ไฟล์แนบจากต้นเรื่อง)</span>
+    <?php $srcFiles = $req ? request_files((int) $id) : []; if ($srcFiles): ?>
+      <ul class="files srcfiles">
+        <?php foreach ($srcFiles as $sf): $ext = strtoupper(pathinfo($sf['original_name'], PATHINFO_EXTENSION)); ?>
+          <li><span class="filetype filetype-<?= h(strtolower($ext)) ?>"><?= h($ext) ?></span><a href="<?= url('reqfile', ['id' => $sf['id']]) ?>" target="_blank" rel="noopener"><?= h($sf['original_name']) ?></a> <small><?= format_bytes((int) $sf['size_bytes']) ?></small>
+            <label class="del"><input type="checkbox" name="remove_file[]" value="<?= (int) $sf['id'] ?>"> ลบไฟล์นี้</label></li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+    <label class="drop drop-src"><input type="file" name="source_files[]" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx,.xls"><span><?= icon('clip', 16) ?> เลือกไฟล์ หรือลากมาวางที่นี่ · PDF รูปภาพ Word Excel ไม่เกิน <?= h(setting('upload_max_mb', '10')) ?> MB ต่อไฟล์</span></label>
+    <small class="hint">ผู้ได้รับมอบหมายจะเปิดอ่านสำเนานี้ได้จากหน้ากรอกข้อมูล (เมื่อคำขอเปิดรับข้อมูลแล้ว) — ไม่ควรแนบเอกสารที่มีข้อมูลส่วนบุคคล</small>
+  </div>
   <label class="field span-2"><span>ข้อมูลนี้ใช้ทำอะไร (แสดงให้ผู้กรอกเห็น)</span><textarea class="input" name="purpose" rows="3" placeholder="เช่น สอศ. ใช้วางแผนจัดสรรงบครุภัณฑ์คอมพิวเตอร์ปีงบ 2571 — ตัวเลขที่ส่งจะมีผลต่อการได้รับจัดสรร"><?= h($r['purpose']) ?></textarea></label>
   <label class="field span-2"><span>คำชี้แจงการกรอก</span><textarea class="input" name="description" rows="3" placeholder="นิยามที่ต้องใช้ เช่น นับเฉพาะเครื่องที่ใช้งานได้ ณ วันที่ข้อมูล"><?= h($r['description']) ?></textarea></label>
   <label class="field"><span>ปีงบประมาณ (พ.ศ.)</span><input class="input" type="number" name="fiscal_year" value="<?= (int) $r['fiscal_year'] ?>" min="2560" max="2700"></label>
