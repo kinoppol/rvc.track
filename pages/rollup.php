@@ -22,7 +22,7 @@ if (is_post() && can_manage()) {
             'label' => trim((string) input('label')),
             'unit' => (string) input('unit') ?: null,
             'agg' => $agg,
-            'field_id' => in_array($agg, ['formula', 'manual'], true) ? null : $fieldId,
+            'field_id' => in_array($agg, ['formula', 'manual', 'indicator'], true) ? null : $fieldId,
             'column_key' => (string) input('column_key') ?: null,
             'filter_json' => ($flt = rollup_parse_filter((string) input('filter'))) ? json_encode($flt, JSON_UNESCAPED_UNICODE) : null,
             'formula' => $agg === 'formula' ? (trim((string) input('formula')) ?: null) : null,
@@ -31,7 +31,24 @@ if (is_post() && can_manage()) {
             'is_estimate' => input('is_estimate') ? 1 : 0,
             'method_note' => (string) input('method_note') ?: null,
             'decimals' => max(0, min(4, input_int('decimals'))),
+            'indicator_key' => null,
+            'indicator_params' => null,
         ];
+        if ($agg === 'indicator') {
+            $ik = (string) input('indicator_key');
+            if (!isset(ind_definitions()[$ik])) {
+                flash('error', 'กรุณาเลือกตัวชี้วัด');
+                redirect('rollup', ['id' => $id]);
+            }
+            $raw = (array) input('ip', []);
+            $keep = array_flip(ind_definitions()[$ik]['params']);
+            $d['indicator_key'] = $ik;
+            $d['indicator_params'] = json_encode(array_intersect_key(ind_params($raw), $keep), JSON_UNESCAPED_UNICODE);
+            $d['field_id'] = null;
+            if ($ik === 'cohort_rate' && !$d['decimals']) {
+                $d['decimals'] = 2;
+            }
+        }
         if ($d['label'] === '') {
             flash('error', 'กรุณาใส่ข้อความตามแบบของ สอศ.');
             redirect('rollup', ['id' => $id]);
@@ -109,6 +126,7 @@ function rollup_source_text(array $it, array $fieldById): string
     return match ($it['agg']) {
         'formula' => 'สูตร ' . $it['formula'],
         'manual' => 'กรอกเอง' . ($it['method_note'] ? ' — ' . $it['method_note'] : ''),
+        'indicator' => 'ตัวชี้วัด ศธ.02: ' . (ind_definitions()[$it['indicator_key']]['label'] ?? '?') . ' — ' . ind_params_text((string) $it['indicator_key'], ind_params(json_arr($it['indicator_params'] ?? null))),
         'count_rows' => 'นับแถวใน [' . ($f['field_key'] ?? '?') . ']' . $ftxt,
         'count_assign' => 'นับผู้ตอบข้อ [' . ($f['field_key'] ?? '?') . ']' . ($filter ? ' ที่ตอบ ' . implode(', ', $filter[0]['values']) : ' ที่ตอบแล้ว'),
         default => agg_labels()[$it['agg']] . ' ของ [' . ($f['field_key'] ?? '?') . ($it['column_key'] ? '.' . $it['column_key'] : '') . ']' . $ftxt,
@@ -138,6 +156,21 @@ function rollup_editor(array $it, string $action, int $reqId, array $fields, arr
           <select class="input" name="column_key"><option value="">—</option><?php foreach ($tableCols as $k => $l): ?><option value="<?= h($k) ?>" <?= ($it['column_key'] ?? '') === $k ? 'selected' : '' ?>><?= h($k . ' — ' . $l) ?></option><?php endforeach; ?></select></label>
         <label class="field span-2" data-agg-show="sum count_rows count_assign avg min max"><span>เงื่อนไขกรองแถว — บรรทัดละ 1 เงื่อนไข: <code>รหัสคอลัมน์ = ค่า1, ค่า2</code> (สำหรับนับผู้ตอบ: <code>ตอบ = มี</code>)</span>
           <textarea class="input mono" name="filter" rows="2" placeholder="owner = ครู/บุคลากร&#10;type = PC, All-in-One"><?= h(rollup_filter_text(json_arr($it['filter_json'] ?? null))) ?></textarea></label>
+        <?php $ik = $it['indicator_key'] ?? 'snapshot'; $ip = ind_params(json_arr($it['indicator_params'] ?? null)); ?>
+        <label class="field span-2" data-agg-show="indicator"><span>ตัวชี้วัด (คำนวณจากข้อมูล ศธ.02 ชุดที่ใช้งานอยู่)</span>
+          <select class="input" name="indicator_key">
+            <?php $g = null; foreach (ind_definitions() as $k => $def): if ($g !== $def['group']): if ($g !== null): ?></optgroup><?php endif; $g = $def['group']; ?><optgroup label="<?= h($g) ?>"><?php endif; ?>
+              <option value="<?= h($k) ?>" <?= $ik === $k ? 'selected' : '' ?>><?= h($def['label']) ?> — ใช้: <?= h(implode(', ', array_map(static fn ($x) => ind_param_defs()[$x], $def['params']))) ?></option>
+            <?php endforeach; ?></optgroup>
+          </select></label>
+        <label class="field" data-agg-show="indicator"><span>ปีการศึกษา (พ.ศ.)</span><input class="input" type="number" name="ip[year]" min="2500" max="2700" value="<?= (int) $ip['year'] ?>"></label>
+        <label class="field" data-agg-show="indicator"><span>ณ วันที่ (สอศ. ใช้ 10 มิ.ย. / 10 พ.ย.)</span><input class="input" type="date" name="ip[date]" value="<?= h($ip['date']) ?>"></label>
+        <label class="field" data-agg-show="indicator"><span>ระดับ</span><select class="input" name="ip[level]"><?php foreach (['' => 'ทุกระดับ', 'ปวช.' => 'ปวช.', 'ปวส.' => 'ปวส.'] as $k => $v): ?><option value="<?= h($k) ?>" <?= $ip['level'] === $k ? 'selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
+        <label class="field" data-agg-show="indicator"><span>ระบบ</span><select class="input" name="ip[system]"><?php foreach (['' => 'ทุกระบบ', 'ปกติ' => 'ปกติ', 'ทวิภาคี' => 'ทวิภาคี', 'ทวิศึกษา' => 'ทวิศึกษา'] as $k => $v): ?><option value="<?= h($k) ?>" <?= $ip['system'] === $k ? 'selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
+        <label class="field" data-agg-show="indicator"><span>ชั้นปี</span><select class="input" name="ip[class_year]"><?php foreach ([0 => 'ทุกชั้นปี', 1 => 'ปี 1', 2 => 'ปี 2', 3 => 'ปี 3'] as $k => $v): ?><option value="<?= $k ?>" <?= $ip['class_year'] === $k ? 'selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
+        <label class="field" data-agg-show="indicator"><span>นับค่าที่ไม่ซ้ำของ (เฉพาะตัวชี้วัดนับสาขา)</span><select class="input" name="ip[of]"><?php foreach (['major' => 'สาขาวิชา', 'dual_school' => 'โรงเรียนคู่ทวิศึกษา', 'class_group' => 'กลุ่มเรียน'] as $k => $v): ?><option value="<?= h($k) ?>" <?= $ip['of'] === $k ? 'selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
+        <label class="check" data-agg-show="indicator"><input type="checkbox" name="ip[include_transfer]" value="1" <?= $ip['include_transfer'] ? 'checked' : '' ?>> รวมผู้ย้ายสถานศึกษา/ศึกษาต่อ (ออกกลางคัน)</label>
+        <label class="check" data-agg-show="indicator"><input type="checkbox" name="ip[scurve]" value="1" <?= $ip['scurve'] ? 'checked' : '' ?>> เฉพาะสาขา S-curve (สอบมาตรฐาน)</label>
         <label class="field span-2" data-agg-show="formula"><span>สูตร — อ้างข้อสรุปอื่นด้วย <code>{รหัส}</code> เช่น <code>{A2} + {A5}</code></span><input class="input mono" name="formula" value="<?= h($it['formula'] ?? '') ?>"></label>
         <label class="field" data-agg-show="manual"><span>ค่า</span><input class="input input-num" name="manual_value" value="<?= h(isset($it['manual_value']) ? rtrim(rtrim((string) $it['manual_value'], '0'), '.') : '') ?>"></label>
         <label class="field"><span>ทศนิยม</span><input class="input" type="number" name="decimals" min="0" max="4" value="<?= (int) ($it['decimals'] ?? 0) ?>"></label>
@@ -180,6 +213,9 @@ $problems = count(array_filter($items, static fn ($r) => $r['error'] || ($r['che
             <?php if ($it['is_estimate']): ?><span class="chip chip-est">ประมาณการ</span><?php endif; ?>
             <?php if ($r['missing']): ?><span class="chip chip-assign-draft">ไม่ได้ตอบข้อนี้ <?= count($r['missing']) ?> คน</span><?php endif; ?>
           </div>
+          <?php if (!empty($r['indicator'])): ?><div class="ritem-ind"><?= icon('db', 14) ?> เงื่อนไข: <?= h($r['indicator']['desc']) ?>
+            <?php if ($r['indicator']['import']): ?> · ข้อมูล ศธ.02 ชุดที่ <?= (int) $r['indicator']['import']['id'] ?> (ส่งออก <?= thai_date($r['indicator']['import']['exported_on'] ?: substr($r['indicator']['import']['imported_at'], 0, 10)) ?>)<?php endif; ?>
+            <?php if (can_view_all()): ?> · <a href="<?= url('indicators', ['k' => $it['indicator_key']] + ['ip' => json_arr($it['indicator_params'])]) ?>">ดูรายละเอียด</a><?php endif; ?></div><?php endif; ?>
           <?php if ($r['error']): ?><div class="ritem-err"><?= icon('alert', 14) ?> <?= h($r['error']) ?></div><?php endif; ?>
           <?php if ($r['check']): ?>
             <div class="<?= $r['check']['ok'] ? 'ritem-ok' : 'ritem-err' ?>"><?= icon($r['check']['ok'] ? 'check' : 'alert', 14) ?>

@@ -10,6 +10,10 @@ if (!app_is_installed()) {
 
 require __DIR__ . '/src/forms.php';
 require __DIR__ . '/src/rollup.php';
+require __DIR__ . '/src/xlsx.php';
+require __DIR__ . '/src/students.php';
+require __DIR__ . '/src/indicators.php';
+require __DIR__ . '/src/ic.php';
 
 session_boot();
 header('X-Content-Type-Options: nosniff');
@@ -17,7 +21,7 @@ header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: same-origin');
 
 $route = (string) ($_GET['r'] ?? 'home');
-if (!preg_match('/^[a-z_]+$/', $route) || !is_file(__DIR__ . '/pages/' . $route . '.php')) {
+if (!preg_match('/^[a-z][a-z0-9_]*$/', $route) || !is_file(__DIR__ . '/pages/' . $route . '.php')) {
     http_response_code(404);
     $route = 'notfound';
 }

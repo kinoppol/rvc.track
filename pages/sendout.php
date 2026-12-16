@@ -12,7 +12,8 @@ if (is_post() && can_manage() && input('action') === 'mark_sent') {
         $values[] = [
             'key' => $key, 'label' => $r['item']['label'], 'unit' => $r['item']['unit'],
             'value' => $r['value'], 'decimals' => (int) $r['item']['decimals'],
-            'is_estimate' => (int) $r['item']['is_estimate'], 'method' => $r['item']['method_note'],
+            'is_estimate' => (int) $r['item']['is_estimate'], 'method' => $r['item']['method_note'] ?: ($r['indicator']['desc'] ?? null),
+            'source' => isset($r['indicator']) ? ['indicator' => $r['item']['indicator_key'], 'student_import' => $r['indicator']['import']['id'] ?? null] : null,
             'contributors' => count($r['contrib']),
             'check_ok' => $r['check'] ? $r['check']['ok'] : null,
         ];

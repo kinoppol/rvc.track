@@ -72,6 +72,39 @@
   $$('[data-field-editor]').forEach((f) => bindSwitch(f, '[data-type-select]', 'data-show', 'data-hide'));
   $$('[data-rollup-editor]').forEach((f) => bindSwitch(f, '[data-agg-select]', 'data-agg-show', null));
 
+  /* internal control: conditional blocks, control options by risk, live risk level */
+  $$('[data-show-when]').forEach((el) => {
+    const [name, val] = el.dataset.showWhen.split('='); const form = el.closest('form'); if (!form) return;
+    const ctl = form.elements[name]; if (!ctl) return;
+    const apply = () => { if (!el.closest('fieldset[disabled]')) toggle(el, ctl.value === val); else el.hidden = ctl.value !== val; };
+    ctl.addEventListener('change', apply); apply();
+  });
+  $$('form[data-ic-form]').forEach((f) => {
+    const rs = $('[data-ic-risk]', f); const cs = $('[data-ic-control]', f);
+    const filter = () => {
+      if (!rs || !cs) return;
+      const rid = rs.value;
+      $$('option[data-parent]', cs).forEach((o) => { o.hidden = rid !== 'other' && rid !== '' && o.dataset.parent !== rid; });
+      const cur = cs.selectedOptions[0]; if (cur && cur.hidden) { cs.value = ''; cs.dispatchEvent(new Event('change')); }
+    };
+    if (rs) rs.addEventListener('change', filter); filter();
+    const out = $('[data-ic-level]', f);
+    const calc = () => {
+      const l = +(f.querySelector('input[name=likelihood]:checked') || {}).value || 1;
+      const i = +(f.querySelector('input[name=impact]:checked') || {}).value || 1;
+      const s = l * i; const lv = s <= 2 ? 1 : s <= 4 ? 2 : s <= 8 ? 3 : 4;
+      if (out) { out.textContent = s + ' · ' + ['', 'ต่ำ', 'ปานกลาง', 'สูง', 'สูงมาก'][lv]; out.className = 'risk-score risk-' + lv; }
+    };
+    $$('[data-ic-calc]', f).forEach((r) => r.addEventListener('change', calc));
+  });
+
+  /* ปค.4: character counter (นับทุกตัวอักษรรวมสระ/วรรณยุกต์ แบบระบบ สอศ.) */
+  $$('textarea[data-limit]').forEach((t) => {
+    const out = t.parentElement.querySelector('.counter'); const max = +t.dataset.limit;
+    const upd = () => { const n = Array.from(t.value).length; if (out) { out.textContent = n + ' / ' + max; out.classList.toggle('over', n > max); } };
+    t.addEventListener('input', upd); upd();
+  });
+
   /* user picker */
   $$('[data-filter-list]').forEach((inp) => inp.addEventListener('input', () => {
     const q = inp.value.trim().toLowerCase(); const box = $(inp.dataset.filterList);

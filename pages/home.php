@@ -37,6 +37,14 @@ page_head($greet . ' ' . $me['full_name'], thai_date(date('Y-m-d')) . ' · ป�
   <?php endif; ?>
 </section>
 
+<?php $icPending = ic_pending_progress_for_user(); if ($icPending): ?>
+<section class="callout callout-warn ic-remind">
+  <?= icon('shield', 18) ?>
+  <div><b>ควบคุมภายใน: มาตรการของงานคุณยังไม่บันทึกความคืบหน้า<?= h(quarter_label(fiscal_quarter())) ?> <?= count($icPending) ?> ข้อ</b>
+    <ul class="plain small"><?php foreach (array_slice($icPending, 0, 5) as $p): ?><li><a href="<?= url('ic_risk', ['id' => $p['risk_id']]) ?>"><?= h(mb_strimwidth($p['action'], 0, 90, '…')) ?></a> <span class="muted">— <?= h($p['unit_name']) ?></span></li><?php endforeach; ?></ul></div>
+</section>
+<?php endif; ?>
+
 <?php if (can_view_all()):
     $open = q_all("SELECT * FROM requests WHERE status IN ('open','closed') ORDER BY status = 'closed', COALESCE(ovec_due_date, due_date) IS NULL, COALESCE(ovec_due_date, due_date)");
     $counts = [];

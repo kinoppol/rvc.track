@@ -212,6 +212,16 @@ function rollup_compute(int $requestId): array
             $res['value'] = $it['manual_value'] !== null ? (float) $it['manual_value'] : null;
             continue;
         }
+        if ($agg === 'indicator') {
+            $ind = indicator_compute((string) $it['indicator_key'], json_arr($it['indicator_params'] ?? null));
+            $res['value'] = $ind['value'];
+            $res['error'] = $ind['error'];
+            $res['indicator'] = [
+                'desc' => $ind['desc'],
+                'import' => $ind['import'] ? ['id' => (int) $ind['import']['id'], 'exported_on' => $ind['import']['exported_on'], 'imported_at' => $ind['import']['imported_at']] : null,
+            ];
+            continue;
+        }
         $field = $fields[(int) $it['field_id']] ?? null;
         if (!$field) {
             $res['error'] = 'ยังไม่ได้เลือกคำถามที่ใช้คำนวณ';

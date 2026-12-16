@@ -32,6 +32,9 @@ function icon(string $name, int $size = 18): string
         'clock' => '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
         'alert' => '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
         'chat' => '<path d="M4 5h16v11H9l-5 4z"/>',
+        'shield' => '<path d="M12 3l7 3v6c0 4.2-3 7.6-7 9-4-1.4-7-4.8-7-9V6z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/>',
+        'chart' => '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+        'people' => '<circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="8" r="2.6"/><path d="M3.5 18c.4-2.8 2.2-4.3 4.5-4.3s4.1 1.5 4.5 4.3M11.5 18c.4-2.8 2.2-4.3 4.5-4.3s4.1 1.5 4.5 4.3"/>',
         'repeat' => '<path d="M4 9a7 7 0 0 1 12-3l2 2M20 15a7 7 0 0 1-12 3l-2-2"/><path d="M18 4v4h-4M6 20v-4h4"/>',
     ];
     $p = $paths[$name] ?? '';
@@ -57,6 +60,14 @@ function layout_start(string $title, string $active = '', array $opts = []): voi
             $nav[] = ['requests', 'stack', 'คำขอข้อมูล', null];
             $nav[] = ['library', 'archive', 'คลังข้อมูลที่ส่งแล้ว', null];
         }
+        $nav[] = ['-', '', 'ข้อมูลกลาง', null];
+        if (can_view_all()) {
+            $nav[] = ['indicators', 'chart', 'ตัวชี้วัด ศธ.02', null];
+        }
+        if (can_manage()) {
+            $nav[] = ['students', 'people', 'นำเข้าข้อมูลนักเรียน', null];
+        }
+        $nav[] = ['ic', 'shield', 'ควบคุมภายใน ปค.4/ปค.5', null];
         if (has_role('admin')) {
             $nav[] = ['-', '', 'ผู้ดูแลระบบ', null];
             $nav[] = ['users', 'users', 'ผู้ใช้งาน', null];

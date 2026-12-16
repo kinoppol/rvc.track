@@ -68,7 +68,7 @@ function requirement_checks(): array
     foreach ($required as $ext => $why) {
         $rows[] = ok_row("ส่วนขยาย {$ext}", extension_loaded($ext) ? 'ok' : 'fail', $why . (extension_loaded($ext) ? '' : ' — เปิดใน php.ini: extension=' . $ext));
     }
-    $optional = ['intl' => 'จัดรูปแบบวันที่/ตัวเลขภาษาไทยขั้นสูง', 'zip' => 'นำเข้าไฟล์ Excel (.xlsx) ในรุ่นถัดไป', 'gd' => 'ย่อรูปหลักฐานในรุ่นถัดไป'];
+    $optional = ['zip' => 'นำเข้าไฟล์ Excel ศธ.02 (.xlsx) — XAMPP: เปิด extension=zip ใน php.ini', 'xmlreader' => 'อ่านไฟล์ Excel ขนาดใหญ่แบบสตรีม', 'simplexml' => 'อ่านโครงสร้างไฟล์ Excel', 'intl' => 'จัดรูปแบบวันที่/ตัวเลขภาษาไทยขั้นสูง', 'gd' => 'ย่อรูปหลักฐานในรุ่นถัดไป'];
     foreach ($optional as $ext => $why) {
         $rows[] = ok_row("ส่วนขยาย {$ext} (แนะนำ)", extension_loaded($ext) ? 'ok' : 'warn', $why);
     }
