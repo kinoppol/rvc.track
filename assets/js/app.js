@@ -138,6 +138,130 @@
       });
     }
   });
+  /* show/hide a panel (e.g. the "มอบหมายเพิ่ม" form); links keep a no-JS fallback href */
+  $$('[data-toggle-panel]').forEach((btn) => btn.addEventListener('click', (ev) => {
+    const panel = $(btn.dataset.togglePanel);
+    if (!panel) { return; }
+    ev.preventDefault();
+    panel.hidden = !panel.hidden;
+    $$('[data-toggle-panel="' + btn.dataset.togglePanel + '"][aria-expanded]').forEach((b) => b.setAttribute('aria-expanded', String(!panel.hidden)));
+    if (!panel.hidden) { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); const f = $('input[type=search], input:not([type=hidden])', panel); if (f) { f.focus({ preventScroll: true }); } }
+  }));
+
+  /* client-side datatable: search · filters · sort · paging over rows already in the page */
+  $$('[data-cdt]').forEach((wrap) => {
+    const tbody = $('tbody', wrap);
+    let rows = $$('tr[data-row]', tbody);
+    const search = $('[data-cdt-search]', wrap);
+    const filters = $$('[data-cdt-filter]', wrap);
+    const perSel = $('[data-cdt-per]', wrap);
+    const info = $('[data-cdt-info]', wrap);
+    const pager = $('[data-cdt-pager]', wrap);
+    const empty = $('[data-cdt-empty]', wrap);
+    const checkPage = $('[data-cdt-checkpage]', wrap);
+    let page = 1;
+    let sortIdx = -1; let sortDir = 1;
+    const fmt = (n) => n.toLocaleString('th-TH');
+    const matches = () => rows.filter((r) => r.dataset.match !== '0');
+    function apply() {
+      const q = search ? search.value.trim().toLowerCase() : '';
+      rows.forEach((r) => {
+        let ok = q === '' || (r.dataset.search || '').includes(q);
+        filters.forEach((f) => { if (f.value !== '' && r.dataset[f.dataset.cdtFilter] !== f.value) { ok = false; } });
+        r.dataset.match = ok ? '1' : '0';
+      });
+      page = 1; render();
+    }
+    function render() {
+      const per = perSel ? +perSel.value : 0;
+      const vis = matches();
+      const pages = per ? Math.max(1, Math.ceil(vis.length / per)) : 1;
+      page = Math.min(Math.max(1, page), pages);
+      const start = per ? (page - 1) * per : 0;
+      const shown = new Set(per ? vis.slice(start, start + per) : vis);
+      rows.forEach((r) => { r.hidden = !shown.has(r); });
+      if (empty) { empty.hidden = vis.length > 0; }
+      if (info) {
+        info.innerHTML = vis.length ? 'แสดง <b>' + fmt(start + 1) + '–' + fmt(start + shown.size) + '</b> จาก <b>' + fmt(vis.length) + '</b> รายการ' + (vis.length !== rows.length ? ' <span class="muted">(กรองจากทั้งหมด ' + fmt(rows.length) + ')</span>' : '') : 'ไม่พบรายการตามเงื่อนไข';
+      }
+      if (pager) {
+        pager.innerHTML = '';
+        if (pages > 1) {
+          const add = (label, p, cls) => {
+            const b = document.createElement(p ? 'button' : 'span');
+            b.className = 'pg ' + (cls || ''); b.textContent = label;
+            if (p) { b.type = 'button'; b.addEventListener('click', () => { page = p; render(); wrap.scrollIntoView({ block: 'start' }); }); }
+            pager.appendChild(b);
+          };
+          add('‹ ก่อนหน้า', page > 1 ? page - 1 : 0, page > 1 ? '' : 'pg-off');
+          const win = [...new Set([1, page - 2, page - 1, page, page + 1, page + 2, pages])].filter((p) => p >= 1 && p <= pages).sort((a, b) => a - b);
+          let prev = 0;
+          win.forEach((p) => { if (p - prev > 1) { add('…', 0, 'pg-gap'); } if (p === page) { add(String(p), 0, 'pg-on'); } else { add(String(p), p); } prev = p; });
+          add('ถัดไป ›', page < pages ? page + 1 : 0, page < pages ? '' : 'pg-off');
+        }
+      }
+      syncChecks();
+    }
+    function syncChecks() {
+      if (!checkPage) { return; }
+      const boxes = rows.filter((r) => !r.hidden).map((r) => $('input[type=checkbox]', r)).filter(Boolean);
+      const n = boxes.filter((b) => b.checked).length;
+      checkPage.checked = boxes.length > 0 && n === boxes.length;
+      checkPage.indeterminate = n > 0 && n < boxes.length;
+    }
+    $$('th[data-sort]', wrap).forEach((th) => {
+      const trigger = $('.th-sort', th) || th;
+      trigger.addEventListener('click', () => {
+        const idx = th.cellIndex;
+        sortDir = sortIdx === idx ? -sortDir : 1; sortIdx = idx;
+        const num = th.dataset.sort === 'num';
+        const key = (r) => { const c = r.cells[idx]; const v = c.dataset.sort !== undefined ? c.dataset.sort : c.textContent.trim(); return num ? parseFloat(v) || 0 : v; };
+        rows.sort((a, b) => { const x = key(a); const y = key(b); return (num ? x - y : String(x).localeCompare(String(y), 'th')) * sortDir; });
+        rows.forEach((r) => tbody.insertBefore(r, empty || null));
+        $$('th[data-sort]', wrap).forEach((h) => {
+          const on = h === th; h.classList.toggle('th-sorted', on);
+          h.setAttribute('aria-sort', on ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
+          const i = $('.th-sort i', h); if (i) { i.textContent = on ? (sortDir > 0 ? '▲' : '▼') : '↕'; }
+        });
+        render();
+      });
+    });
+    if (search) { search.addEventListener('input', apply); }
+    filters.forEach((f) => f.addEventListener('change', apply));
+    if (perSel) { perSel.addEventListener('change', () => { page = 1; render(); }); }
+    if (checkPage) {
+      checkPage.addEventListener('change', () => {
+        rows.filter((r) => !r.hidden).forEach((r) => { const b = $('input[type=checkbox]', r); if (b) { b.checked = checkPage.checked; } });
+        wrap.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+    tbody.addEventListener('change', syncChecks);
+    apply();
+  });
+
+  /* bulk bar: count ticked rows, show the options of the chosen command, confirm before removing */
+  $$('[data-bulkbar]').forEach((bar) => {
+    const boxes = () => $$('input[type=checkbox][form="' + bar.id + '"]');
+    const count = $('[data-bulk-count]', bar);
+    const sel = $('[data-bulk-action]', bar);
+    const submit = $('[data-bulk-submit]', bar);
+    const refresh = () => {
+      const n = boxes().filter((b) => b.checked).length;
+      count.textContent = n;
+      bar.classList.toggle('is-active', n > 0);
+      $$('[data-bulk-for]', bar).forEach((o) => { o.hidden = o.dataset.bulkFor !== sel.value; });
+      submit.disabled = n === 0 || sel.value === '';
+      boxes().forEach((b) => { const tr = b.closest('tr'); if (tr) { tr.classList.toggle('row-picked', b.checked); } });
+    };
+    document.addEventListener('change', (ev) => { if (ev.target === sel || (ev.target.matches && ev.target.matches('input[type=checkbox]'))) { refresh(); } });
+    $('[data-bulk-clear]', bar).addEventListener('click', () => { boxes().forEach((b) => { b.checked = false; }); const cp = $('[data-cdt-checkpage]'); if (cp) { cp.checked = false; cp.indeterminate = false; } refresh(); });
+    bar.addEventListener('submit', (ev) => {
+      const n = boxes().filter((b) => b.checked).length;
+      if (sel.value === 'remove' && !window.confirm('ยกเลิกการมอบหมาย ' + n + ' รายการ?' + ($('[name=bulk_force]', bar).checked ? '\nรวมคนที่กรอกข้อมูลแล้ว — ข้อมูลและไฟล์ของคนเหล่านั้นจะถูกลบ' : ''))) { ev.preventDefault(); }
+    });
+    refresh();
+  });
+
   /* datatable toolbar: filters apply as soon as a dropdown changes */
   $$('form[data-dt-form] select').forEach((sel) => sel.addEventListener('change', () => sel.form.submit()));
   $$('[data-check-group]').forEach((c) => c.addEventListener('change', () => {

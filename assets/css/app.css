@@ -1266,6 +1266,24 @@ a.figure:focus-visible { outline: 3px solid rgba(232, 53, 95, .35); outline-offs
 .dt-pager .pg-on { background: var(--brick); border-color: var(--brick); color: #fff; font-weight: 600; }
 .dt-pager .pg-off { opacity: .45; }
 .dt-pager .pg-gap { padding: 6px 4px; color: var(--muted); }
+/* assign page: assigned list + bulk bar */
+.assign-add { margin: 0 0 18px; }
+.assign-add-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.assign-add .cols-assign { margin: 0; }
+.grid.dt th.cb, .grid.dt td.cb { width: 34px; padding-right: 0; }
+.grid.dt td.cb input, .grid.dt th.cb input { width: 16px; height: 16px; accent-color: var(--brick); }
+.grid.dt tr.row-picked td { background: var(--brick-tint); }
+button.th-sort { background: none; border: 0; padding: 0; font: inherit; font-weight: inherit; cursor: pointer; }
+.bulkbar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 8px 12px; margin: 0 0 10px; border: 1px dashed var(--rule); border-radius: 10px; background: var(--paper); font-size: 13.5px; color: var(--muted); }
+.bulkbar.is-active { border-style: solid; border-color: var(--brick); background: #fff7f8; color: var(--ink-2); position: sticky; top: 8px; z-index: 5; box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+.bulkbar select.input, .bulkbar .input { width: auto; }
+.bulk-opt { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.bulk-opt .input { min-width: 220px; }
+.row-edit { display: inline-block; vertical-align: top; }
+.row-edit[open] { display: block; margin-bottom: 6px; }
+.row-edit > summary { list-style: none; }
+.row-edit > summary::-webkit-details-marker { display: none; }
+.row-edit-pop { margin-top: 6px; width: min(340px, 78vw); background: #fff; border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 30px rgba(0,0,0,.12); text-align: left; white-space: normal; }
 .filter-note {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin: -6px 0 20px; padding: 10px 14px; border-radius: 12px;
