@@ -18,6 +18,37 @@ if (is_post() && can_manage() && in_array((string) input('share'), ['mode', 'res
     }
     redirect('request', ['id' => $id]);
 }
+// the request's coordinator keys in data themselves, naming whose data it is (creates the assignment if needed)
+if (is_post() && can_manage() && input('action') === 'fill_for') {
+    if ($req['status'] !== 'open') {
+        flash('error', 'เปิดรับข้อมูลก่อน จึงจะกรอกข้อมูลได้');
+        redirect('request', ['id' => $id]);
+    }
+    $uid = input_int('provider_id');
+    $u = q_one('SELECT u.id, u.full_name, d.name AS dept FROM users u LEFT JOIN departments d ON d.id = u.department_id WHERE u.id = ? AND u.is_active = 1', [$uid]);
+    if (!$u) {
+        flash('error', 'เลือกผู้ให้ข้อมูลก่อน');
+        redirect('request', ['id' => $id]);
+    }
+    $scope = trim(mb_substr((string) input('scope_label'), 0, 191));
+    if ($scope === '' && input('scope_mode') === 'dept') {
+        $scope = (string) ($u['dept'] ?? '');
+    }
+    $a = q_one('SELECT id, status FROM assignments WHERE request_id = ? AND user_id = ? AND scope_label = ?', [$id, $uid, $scope]);
+    if (!$a) {
+        q('INSERT INTO assignments (request_id, user_id, scope_label, assigned_by) VALUES (?,?,?,?)', [$id, $uid, $scope, user_id()]);
+        $aid = (int) db()->lastInsertId();
+        $self = $uid === user_id();
+        assignment_event($aid, 'assigned', $self ? 'ผู้จัดทำคำขอกรอกข้อมูลเอง' : 'ผู้จัดทำคำขอกรอกข้อมูลแทน ' . $u['full_name']);
+        audit('assignment.create', 'request', $id, ['count' => 1, 'via' => 'fill_for', 'user' => $uid]);
+        redirect('respond', ['id' => $aid]);
+    }
+    if (!in_array($a['status'], ['pending', 'draft', 'returned'], true)) {
+        flash('warn', $u['full_name'] . ' ส่งข้อมูลขอบเขตนี้แล้ว — เปิดดูหรือส่งกลับให้แก้ไขได้จากหน้าตรวจ');
+        redirect('submission', ['id' => $a['id']]);
+    }
+    redirect('respond', ['id' => $a['id']]);
+}
 if (is_post() && can_manage()) {
     $to = (string) input('set_status');
     if (in_array($to, ['open', 'closed', 'draft'], true)) {
@@ -44,6 +75,16 @@ foreach ($rows as $r) {
 }
 $total = count($rows);
 $pendingPeople = array_filter($rows, static fn ($r) => in_array($r['status'], ['pending', 'draft', 'returned'], true));
+$providerGroups = [];
+if (can_manage()) {
+    $assignedIds = array_map('intval', array_column($rows, 'user_id'));
+    foreach (q_all("SELECT u.id, u.full_name, u.position, d.name AS dept, p.name AS division
+        FROM users u LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN departments p ON p.id = d.parent_id
+        WHERE u.is_active = 1 AND u.id <> ? ORDER BY COALESCE(p.sort_order, d.sort_order, 9999), COALESCE(p.name, d.name), d.name, u.full_name", [user_id()]) as $u) {
+        $u['assigned'] = in_array((int) $u['id'], $assignedIds, true);
+        $providerGroups[$u['division'] ?: ($u['dept'] ?: 'ไม่ระบุสังกัด')][] = $u;
+    }
+}
 
 layout_start($req['title'], 'requests');
 request_header($req, 'request');
@@ -60,12 +101,41 @@ request_header($req, 'request');
           <?php if ($pendingPeople): ?><a class="btn btn-sm btn-ghost" href="<?= url('printform', ['id' => $id, 'all' => 'pending']) ?>" target="_blank" rel="noopener" title="พิมพ์แบบฟอร์มพร้อมชื่อ คนละแผ่น สำหรับผู้ที่ยังไม่ส่ง"><?= icon('print', 16) ?> พิมพ์ให้ผู้ที่ยังไม่ส่ง (<?= count($pendingPeople) ?>)</a><?php endif; ?>
         </div>
       </div>
+      <?php if (can_manage()): ?>
+      <details class="fillfor" id="fillfor" <?= !$rows && $req['status'] === 'open' ? 'open' : '' ?>>
+        <summary><?= icon('pen', 16) ?> <b>กรอกข้อมูลเอง</b> <span class="muted">แทนผู้ให้ข้อมูล — จากการสัมภาษณ์ ร่วมสำรวจ แบบฟอร์มกระดาษ หรือข้อมูลที่ได้รับมา</span></summary>
+        <?php if ($req['status'] !== 'open'): ?>
+          <p class="hint warn-text">ต้อง “เปิดรับข้อมูล” ก่อน จึงจะกรอกข้อมูลได้</p>
+        <?php else: ?>
+        <form method="post" class="fillfor-form">
+          <?= csrf_field() ?><input type="hidden" name="action" value="fill_for">
+          <label class="field"><span>ใครเป็นผู้ให้ข้อมูล <i class="req">*</i></span>
+            <select class="input" name="provider_id" required>
+              <option value="">— เลือกบุคลากร —</option>
+              <option value="<?= (int) user_id() ?>">ตัวฉันเอง (<?= h(current_user()['full_name'] ?? '') ?>)</option>
+              <?php foreach ($providerGroups as $g => $list): ?>
+                <optgroup label="<?= h($g) ?>">
+                  <?php foreach ($list as $u): ?><option value="<?= (int) $u['id'] ?>"><?= h($u['full_name']) ?><?= $u['position'] ? ' · ' . h($u['position']) : '' ?><?= $u['assigned'] ? ' (มอบหมายแล้ว)' : '' ?></option><?php endforeach; ?>
+                </optgroup>
+              <?php endforeach; ?>
+            </select>
+          </label>
+          <label class="field"><span>ขอบเขต <small class="muted">(ถ้ามี เช่น อาคาร 3 / ปวช.1)</small></span>
+            <input class="input" name="scope_label" maxlength="191" placeholder="เว้นว่าง = ตามสังกัดของผู้ให้ข้อมูล">
+            <input type="hidden" name="scope_mode" value="dept">
+          </label>
+          <button class="btn btn-primary" type="submit"><?= icon('pen', 16) ?> เริ่มกรอก</button>
+        </form>
+        <p class="hint">ถ้าผู้นี้ยังไม่ได้รับมอบหมาย ระบบจะมอบหมายให้อัตโนมัติ แล้วเปิดแบบฟอร์มในชื่อของเขา — หน้ากรอกจะให้ระบุที่มาของข้อมูล (ได้จากใคร วิธีใด เมื่อไร) และบันทึกว่าคุณเป็นผู้กรอกแทน</p>
+        <?php endif; ?>
+      </details>
+      <?php endif; ?>
       <?= progress_strip($counts, $total) ?>
       <ul class="legend">
         <?php foreach (assignment_status_labels() as $k => $v): ?><li><i class="s-<?= $k ?>"></i><?= h($v) ?> <b><?= (int) ($counts[$k] ?? 0) ?></b></li><?php endforeach; ?>
       </ul>
       <?php if (!$rows): ?>
-        <div class="empty empty-sm"><p>ยังไม่ได้มอบหมายผู้ให้ข้อมูล<?= can_manage() ? ' — <a href="' . url('assign', ['id' => $id]) . '">มอบหมายรายบุคคล</a>' : '' ?></p></div>
+        <div class="empty empty-sm"><p>ยังไม่ได้มอบหมายผู้ให้ข้อมูล<?= can_manage() ? ' — <a href="' . url('assign', ['id' => $id]) . '">มอบหมายรายบุคคล</a> หรือ <a href="#fillfor">กรอกข้อมูลเอง</a>' : '' ?></p></div>
       <?php else: ?>
       <div class="tbl-wrap">
         <table class="grid">
@@ -79,7 +149,7 @@ request_header($req, 'request');
               <td class="n"><?= (int) $r['answered'] ?>/<?= $fieldCount ?></td>
               <td class="n"><?= (int) $r['files'] ?: '<span class="muted">0</span>' ?></td>
               <td><small><?= $r['submitted_at'] ? 'ส่ง ' . thai_date($r['submitted_at'], true) : ($r['last_saved_at'] ? 'บันทึก ' . thai_date($r['last_saved_at'], true) : '—') ?></small></td>
-              <td class="actions"><?php if (can_manage() && $req['status'] === 'open' && in_array($r['status'], ['pending', 'draft', 'returned'], true)): ?><a class="btn btn-sm btn-ghost" href="<?= url('respond', ['id' => $r['id']]) ?>" title="กรอกข้อมูลแทนผู้นี้ (จากการสัมภาษณ์ ร่วมสำรวจ หรือแบบฟอร์มกระดาษ)"><?= icon('pen', 15) ?> กรอกแทน</a> <?php endif; ?><a class="btn btn-sm <?= $r['status'] === 'submitted' ? 'btn-primary' : 'btn-ghost' ?>" href="<?= url('submission', ['id' => $r['id']]) ?>"><?= $r['status'] === 'submitted' ? 'ตรวจ' : 'ดู' ?></a></td>
+              <td class="actions"><?php if (can_manage() && $req['status'] === 'open' && in_array($r['status'], ['pending', 'draft', 'returned'], true)): ?><a class="btn btn-sm btn-ghost" href="<?= url('respond', ['id' => $r['id']]) ?>" title="<?= (int) $r['user_id'] === user_id() ? 'กรอกข้อมูลของคุณ' : 'กรอกข้อมูลแทนผู้นี้ (จากการสัมภาษณ์ ร่วมสำรวจ หรือแบบฟอร์มกระดาษ)' ?>"><?= icon('pen', 15) ?> <?= (int) $r['user_id'] === user_id() ? 'กรอก' : 'กรอกแทน' ?></a> <?php endif; ?><a class="btn btn-sm <?= $r['status'] === 'submitted' ? 'btn-primary' : 'btn-ghost' ?>" href="<?= url('submission', ['id' => $r['id']]) ?>"><?= $r['status'] === 'submitted' ? 'ตรวจ' : 'ดู' ?></a></td>
             </tr>
           <?php endforeach; ?>
           </tbody>

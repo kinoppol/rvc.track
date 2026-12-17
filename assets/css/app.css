@@ -1048,6 +1048,16 @@ body.is-busy { overflow: hidden; }
 .proxy-note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; margin: 0 0 16px; border-radius: 12px; background: #f7f3ff; border: 1px solid #d9caff; color: #3d2a85; }
 .proxy-note b, .proxy-note span, .proxy-note small { display: block; }
 .proxy-note small { color: #6b5aa8; margin-top: 2px; }
+.fillfor { border: 1.5px solid #d9caff; background: #faf7ff; border-radius: 14px; padding: 10px 14px; margin: 0 0 14px; }
+.fillfor > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: #5a33c9; }
+.fillfor > summary::-webkit-details-marker { display: none; }
+.fillfor > summary::after { content: "▾"; margin-left: auto; }
+.fillfor[open] > summary::after { content: "▴"; }
+.fillfor > summary .muted { font-size: 13px; }
+.fillfor-form { display: grid; grid-template-columns: 3fr 2fr auto; gap: 10px 12px; align-items: end; margin-top: 12px; }
+.fillfor-form .field { margin: 0; }
+.fillfor .hint { margin: 8px 0 0; }
+@media (max-width: 720px) { .fillfor-form { grid-template-columns: 1fr; } }
 .chip-proxy { background: #f1ebff; border-color: #d4c3ff; color: #5a33c9; margin-top: 4px; }
 
 /* ---------- phones: easier fill-in ---------- */
