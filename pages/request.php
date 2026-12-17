@@ -110,7 +110,7 @@ request_header($req, 'request');
         <form method="post" class="fillfor-form">
           <?= csrf_field() ?><input type="hidden" name="action" value="fill_for">
           <label class="field"><span>ใครเป็นผู้ให้ข้อมูล <i class="req">*</i></span>
-            <select class="input" name="provider_id" required>
+            <select class="input" name="provider_id" required data-combo="พิมพ์ชื่อ ตำแหน่ง หรือสังกัด…">
               <option value="">— เลือกบุคลากร —</option>
               <option value="<?= (int) user_id() ?>">ตัวฉันเอง (<?= h(current_user()['full_name'] ?? '') ?>)</option>
               <?php foreach ($providerGroups as $g => $list): ?>

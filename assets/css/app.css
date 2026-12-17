@@ -1336,3 +1336,13 @@ main.main.is-loading.sk-keep-tabs > .section-tabs { display: flex !important; }
   .sheet { border: 0; box-shadow: none; padding: 0; }
   .chip-est { border: 1px solid #000; }
 }
+
+/* searchable select (select[data-combo]) */
+.combo { position: relative; }
+.combo-list { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 4px); max-height: 320px; overflow: auto; margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--rule-strong); border-radius: var(--r); box-shadow: var(--shadow-lg); }
+.combo-list li { padding: 7px 10px; border-radius: 7px; cursor: pointer; line-height: 1.35; }
+.combo-list li[data-i] { padding-left: 18px; }
+.combo-list li.is-active, .combo-list li[data-i]:hover { background: var(--grape-tint); color: #4a25b8; }
+.combo-list li.is-sel { font-weight: 600; }
+.combo-list .combo-group { cursor: default; font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 8px 10px 3px; position: sticky; top: -4px; background: var(--card); }
+.combo-list .combo-empty { cursor: default; color: var(--muted); font-size: 13px; }

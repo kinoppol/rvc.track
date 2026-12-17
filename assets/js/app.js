@@ -639,3 +639,130 @@
     }
   })();
 })();
+
+/* searchable select: <select data-combo> becomes a type-to-filter autocomplete.
+   The real <select> stays in the form (hidden) and carries the value. */
+(function () {
+  const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  document.querySelectorAll('select[data-combo]').forEach((sel) => {
+    const required = sel.required;
+    sel.required = false;
+    sel.hidden = true;
+    const wrap = document.createElement('div');
+    wrap.className = 'combo';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = sel.className || 'input';
+    inp.autocomplete = 'off';
+    inp.setAttribute('role', 'combobox');
+    inp.setAttribute('aria-expanded', 'false');
+    inp.placeholder = sel.dataset.combo || 'พิมพ์เพื่อค้นหา…';
+    if (required) inp.required = true;
+    const list = document.createElement('ul');
+    list.className = 'combo-list';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    wrap.append(inp, list);
+    sel.after(wrap);
+
+    // flatten options once: {value, text, group, key}
+    const items = [];
+    Array.from(sel.options).forEach((o) => {
+      if (!o.value) return;
+      const group = o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '';
+      items.push({ value: o.value, text: o.textContent.trim(), group, key: norm(o.textContent + ' ' + group) });
+    });
+
+    let shown = [], active = -1;
+    const MAX = 80;
+    const pick = (it) => {
+      sel.value = it ? it.value : '';
+      inp.value = it ? it.text : '';
+      inp.setCustomValidity('');
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      close();
+    };
+    const close = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); active = -1; };
+    const setActive = (i) => {
+      const lis = list.querySelectorAll('li[data-i]');
+      if (!lis.length) return;
+      active = (i + lis.length) % lis.length;
+      lis.forEach((li, k) => li.classList.toggle('is-active', k === active));
+      lis[active].scrollIntoView({ block: 'nearest' });
+    };
+    const render = () => {
+      const terms = norm(inp.value).split(' ').filter(Boolean);
+      const hits = items.filter((it) => terms.every((t) => it.key.includes(t)));
+      shown = hits.slice(0, MAX);
+      list.innerHTML = '';
+      let lastGroup = null;
+      shown.forEach((it, i) => {
+        if (it.group !== lastGroup && it.group) {
+          const g = document.createElement('li');
+          g.className = 'combo-group';
+          g.textContent = it.group;
+          list.append(g);
+        }
+        lastGroup = it.group;
+        const li = document.createElement('li');
+        li.dataset.i = i;
+        li.setAttribute('role', 'option');
+        li.textContent = it.text;
+        if (it.value === sel.value) li.classList.add('is-sel');
+        li.addEventListener('mousedown', (e) => { e.preventDefault(); pick(it); });
+        list.append(li);
+      });
+      if (!hits.length) {
+        const li = document.createElement('li');
+        li.className = 'combo-empty';
+        li.textContent = 'ไม่พบรายชื่อที่ตรงกับ “' + inp.value.trim() + '”';
+        list.append(li);
+      } else if (hits.length > MAX) {
+        const li = document.createElement('li');
+        li.className = 'combo-empty';
+        li.textContent = 'แสดง ' + MAX + ' จาก ' + hits.length + ' รายชื่อ — พิมพ์เพิ่มเพื่อกรอง';
+        list.append(li);
+      }
+      list.hidden = false;
+      inp.setAttribute('aria-expanded', 'true');
+      active = -1;
+      if (terms.length && shown.length) setActive(0);
+    };
+
+    inp.addEventListener('focus', () => { inp.select(); render(); });
+    inp.addEventListener('click', () => { if (list.hidden) render(); });
+    inp.addEventListener('input', () => { sel.value = ''; render(); });
+    inp.addEventListener('blur', () => {
+      // leave a typed name that exactly matches one option selected; otherwise restore
+      if (!sel.value) {
+        const exact = items.filter((it) => norm(it.text) === norm(inp.value));
+        if (exact.length === 1) pick(exact[0]); else if (inp.value && shown.length === 1) pick(shown[0]);
+      }
+      const cur = items.find((it) => it.value === sel.value);
+      if (cur) inp.value = cur.text;
+      close();
+    });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) render(); setActive(active + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+      else if (e.key === 'Enter') {
+        if (!list.hidden && active >= 0 && shown[active]) { e.preventDefault(); pick(shown[active]); }
+        else if (!list.hidden && shown.length === 1) { e.preventDefault(); pick(shown[0]); }
+      } else if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); close(); } }
+    });
+
+    // the visible box must name someone from the list before the form submits
+    sel.form && sel.form.addEventListener('submit', (e) => {
+      if (required && !sel.value) {
+        e.preventDefault();
+        inp.setCustomValidity(inp.value ? 'เลือกชื่อจากรายการ' : 'กรุณาเลือกผู้ให้ข้อมูล');
+        inp.reportValidity();
+      }
+    });
+    inp.addEventListener('input', () => inp.setCustomValidity(''));
+
+    // preselected value (e.g. after a validation round-trip)
+    const pre = items.find((it) => it.value === sel.value);
+    if (pre) inp.value = pre.text;
+  });
+})();
