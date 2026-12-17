@@ -138,6 +138,8 @@
       });
     }
   });
+  /* datatable toolbar: filters apply as soon as a dropdown changes */
+  $$('form[data-dt-form] select').forEach((sel) => sel.addEventListener('change', () => sel.form.submit()));
   $$('[data-check-group]').forEach((c) => c.addEventListener('change', () => {
     $$('.upitem:not([hidden]) input[type=checkbox]', c.closest('fieldset')).forEach((i) => { i.checked = c.checked; });
   }));

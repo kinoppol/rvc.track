@@ -1246,6 +1246,26 @@ a.figure::after {
 a.figure:hover::after, a.figure:focus-visible::after { opacity: 1; transform: none; color: var(--accent, #e8355f); }
 a.figure:focus-visible { outline: 3px solid rgba(232, 53, 95, .35); outline-offset: 2px; }
 @media (hover: none) { a.figure::after { opacity: .7; transform: none; } }
+/* ---------- server-side datatable (users page) ---------- */
+.dt-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.dt-toolbar .dt-search { flex: 1 1 280px; }
+.dt-toolbar select.input { width: auto; max-width: 220px; }
+.dt-info { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 0 0 8px; font-size: 13.5px; color: var(--ink-2); }
+.dt-per label { display: inline-flex; gap: 6px; align-items: center; }
+.dt-per select.input { width: auto; }
+.grid.dt th { white-space: nowrap; }
+.th-sort { color: inherit; text-decoration: none; display: inline-flex; gap: 4px; align-items: center; }
+.th-sort i { font-style: normal; font-size: 10px; color: var(--muted); opacity: .6; }
+.th-sort:hover i, .th-sorted .th-sort i { opacity: 1; color: var(--brick); }
+.th-sorted .th-sort { color: var(--brick); }
+.grid.dt .dt-dept { max-width: 380px; }
+.dt-empty { text-align: center; padding: 28px 12px !important; color: var(--muted); }
+.dt-pager { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 14px 0 28px; }
+.dt-pager .pg { min-width: 36px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 8px; background: #fff; text-align: center; text-decoration: none; color: var(--ink-2); font-size: 13.5px; }
+.dt-pager a.pg:hover { border-color: var(--brick); color: var(--brick); }
+.dt-pager .pg-on { background: var(--brick); border-color: var(--brick); color: #fff; font-weight: 600; }
+.dt-pager .pg-off { opacity: .45; }
+.dt-pager .pg-gap { padding: 6px 4px; color: var(--muted); }
 .filter-note {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin: -6px 0 20px; padding: 10px 14px; border-radius: 12px;
