@@ -114,10 +114,30 @@
   /* user picker */
   $$('[data-filter-list]').forEach((inp) => inp.addEventListener('input', () => {
     const q = inp.value.trim().toLowerCase(); const box = $(inp.dataset.filterList);
-    $$('.upitem', box).forEach((it) => { it.hidden = q !== '' && !it.dataset.text.toLowerCase().includes(q); });
+    const role = box.dataset.role || '';
+    $$('.upitem', box).forEach((it) => {
+      const roleOk = role === '' || (' ' + (it.dataset.cats || '') + ' ').includes(' ' + role + ' ');
+      it.hidden = (q !== '' && !it.dataset.text.toLowerCase().includes(q)) || !roleOk;
+    });
     $$('.upgroup', box).forEach((g) => { g.hidden = $$('.upitem', g).every((it) => it.hidden); });
     $$('[data-filter-text]', box).forEach((it) => { it.hidden = q !== '' && !it.dataset.filterText.includes(q); });
   }));
+  /* role filter chips (assign page): narrow the people list together with the search box */
+  $$('[data-role-filter]').forEach((bar) => {
+    const box = $(bar.dataset.roleFilter);
+    const search = $('[data-filter-list="' + bar.dataset.roleFilter + '"]');
+    $$('.rf-chip', bar).forEach((chip) => chip.addEventListener('click', () => {
+      $$('.rf-chip', bar).forEach((c) => c.classList.toggle('is-on', c === chip));
+      box.dataset.role = chip.dataset.role;
+      if (search) { search.dispatchEvent(new Event('input')); }
+    }));
+    const all = $('[data-role-checkall]', bar);
+    if (all) {
+      all.addEventListener('click', () => {
+        $$('.upitem:not([hidden]) input[type=checkbox]', box).forEach((i) => { i.checked = true; });
+      });
+    }
+  });
   $$('[data-check-group]').forEach((c) => c.addEventListener('change', () => {
     $$('.upitem:not([hidden]) input[type=checkbox]', c.closest('fieldset')).forEach((i) => { i.checked = c.checked; });
   }));

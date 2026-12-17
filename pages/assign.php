@@ -62,10 +62,18 @@ if (is_post()) {
 
 $existing = q_all('SELECT a.*, u.full_name, d.name AS dept FROM assignments a JOIN users u ON u.id = a.user_id LEFT JOIN departments d ON d.id = u.department_id WHERE a.request_id = ? ORDER BY u.full_name, a.scope_label', [$id]);
 $assignedIds = array_map('intval', array_column($existing, 'user_id'));
-$users = q_all("SELECT u.id, u.full_name, u.position, u.role, d.name AS dept, p.name AS division
+$users = q_all("SELECT u.id, u.full_name, u.position, u.role, " . (users_have_rms_columns() ? 'u.oa_position, u.oa_duties' : 'NULL AS oa_position, NULL AS oa_duties') . ", d.name AS dept, p.name AS division
     FROM users u LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN departments p ON p.id = d.parent_id
     WHERE u.is_active = 1 ORDER BY COALESCE(p.sort_order, d.sort_order, 9999), COALESCE(p.name, d.name), d.name, u.full_name");
 $groups = [];
+$roleCounts = array_fill_keys(array_keys(STAFF_ROLE_GROUPS), 0);
+foreach ($users as &$u) {
+    $u['cats'] = staff_role_groups($u);
+    foreach ($u['cats'] as $c) {
+        $roleCounts[$c]++;
+    }
+}
+unset($u);
 foreach ($users as $u) {
     $groups[$u['division'] ?: ($u['dept'] ?: 'ไม่ระบุสังกัด')][] = $u;
 }
@@ -77,15 +85,24 @@ request_header($req, 'assign');
   <form method="post" class="card card-pad">
     <?= csrf_field() ?><input type="hidden" name="action" value="add">
     <h2 class="h2">เลือกผู้ให้ข้อมูล</h2>
-    <label class="search"><?= icon('search', 16) ?><input class="input" type="search" placeholder="ค้นหาชื่อ ตำแหน่ง หรือสังกัด" data-filter-list="#userpick"></label>
+    <label class="search"><?= icon('search', 16) ?><input class="input" type="search" placeholder="ค้นหาชื่อ ตำแหน่ง หน้าที่ หรือสังกัด" data-filter-list="#userpick"></label>
+    <div class="rolefilter" data-role-filter="#userpick" role="group" aria-label="กรองตามบทบาท">
+      <button type="button" class="rf-chip is-on" data-role="">ทั้งหมด <b><?= count($users) ?></b></button>
+      <?php foreach (STAFF_ROLE_GROUPS as $k => $lbl): ?>
+        <button type="button" class="rf-chip" data-role="<?= $k ?>" <?= $roleCounts[$k] ? '' : 'disabled' ?><?= $k === 'officer' ? ' title="บุคลากรที่ไม่ใช่ครูและผู้บริหาร"' : '' ?>><?= h($lbl) ?> <b><?= $roleCounts[$k] ?></b></button>
+      <?php endforeach; ?>
+      <button type="button" class="link-btn small" data-role-checkall>เลือกทุกคนที่แสดง</button>
+    </div>
+    <?php if (!array_sum($roleCounts)): ?><p class="hint">ยังไม่มีข้อมูลตำแหน่ง/หน้าที่ — ซิงค์รายชื่อจาก RVC-ONE (เปิดสิทธิ์ “ตำแหน่งและหน้าที่รับผิดชอบ”) หรือกรอกตำแหน่งในหน้าผู้ใช้</p><?php endif; ?>
     <div class="userpick" id="userpick">
       <?php foreach ($groups as $g => $list): ?>
         <fieldset class="upgroup">
           <legend><label class="check"><input type="checkbox" data-check-group> <?= h($g) ?></label></legend>
           <?php foreach ($list as $u): ?>
-            <label class="upitem" data-text="<?= h($u['full_name'] . ' ' . $u['position'] . ' ' . $u['dept']) ?>">
+            <?php $dl = user_duties_line($u); $pos = $u['oa_position'] ?: $u['position']; ?>
+            <label class="upitem" data-text="<?= h($u['full_name'] . ' ' . $u['position'] . ' ' . $u['oa_position'] . ' ' . $dl . ' ' . $u['dept']) ?>" data-cats="<?= h(implode(' ', $u['cats'])) ?>">
               <input type="checkbox" name="users[]" value="<?= (int) $u['id'] ?>">
-              <span><b><?= h($u['full_name']) ?></b><small><?= h(trim(($u['position'] ?: '') . ($u['dept'] && $u['dept'] !== $g ? ' · ' . $u['dept'] : ''), ' ·')) ?></small></span>
+              <span><b><?= h($u['full_name']) ?></b><small><?= h(trim(($pos ?: '') . ($u['dept'] && $u['dept'] !== $g ? ' · ' . $u['dept'] : ''), ' ·')) ?></small><?php if ($dl !== ''): ?><small class="up-duty"><?= h($dl) ?></small><?php endif; ?></span>
               <?php if (in_array((int) $u['id'], $assignedIds, true)): ?><em>มอบหมายแล้ว</em><?php endif; ?>
             </label>
           <?php endforeach; ?>
