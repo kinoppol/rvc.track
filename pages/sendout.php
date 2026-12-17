@@ -30,6 +30,7 @@ if (is_post() && can_manage() && input('action') === 'mark_sent') {
 }
 
 $calc = rollup_compute($id);
+$fieldById = array_column(request_fields($id), null, 'id');
 $snaps = q_all('SELECT s.*, u.full_name FROM rollup_snapshots s LEFT JOIN users u ON u.id = s.created_by WHERE s.request_id = ? ORDER BY s.id DESC', [$id]);
 $lastSnap = $snaps ? array_column(json_arr($snaps[0]['values_json']), null, 'key') : [];
 $problems = array_filter($calc['items'], static fn ($r) => $r['error'] || ($r['check'] && !$r['check']['ok']));
@@ -56,6 +57,7 @@ request_header($req, 'sendout');
       <?php if (!$calc['items']): ?>
         <div class="empty empty-sm"><p>ยังไม่มีข้อสรุป — <a href="<?= url('rollup', ['id' => $id]) ?>">กำหนดข้อสรุปตามแบบ สอศ.</a></p></div>
       <?php endif; ?>
+      <?php if ($calc['items']): ?><p class="cl-hint noprint">คลิกที่ตัวเลขเพื่อดูที่มาของยอดรวม</p><?php endif; ?>
       <ol class="copylist">
         <?php $no = 0; foreach ($calc['items'] as $key => $r): $it = $r['item']; $no++;
             $txt = $r['value'] === null ? '' : number_format($r['value'], (int) $it['decimals'], '.', '');
@@ -65,8 +67,37 @@ request_header($req, 'sendout');
             <span class="cl-no"><?= $no ?></span>
             <span class="cl-label"><?= h($it['label']) ?><?php if ($it['is_estimate']): ?> <span class="chip chip-est">ประมาณการ</span><?php endif; ?>
               <?php if ($changed): ?><small class="cl-diff">ส่งครั้งก่อน <?= h(rollup_value_text((float) $prev, (int) $it['decimals'])) ?></small><?php endif; ?></span>
-            <span class="cl-val"><output id="v<?= h($key) ?>"><?= h($txt === '' ? '—' : $txt) ?></output> <small><?= h($it['unit'] ?? '') ?></small></span>
+            <span class="cl-val"><button type="button" class="cl-val-btn" data-src-toggle="src-<?= h($key) ?>" aria-expanded="false" aria-controls="src-<?= h($key) ?>" title="คลิกดูที่มาของยอดนี้"><output id="v<?= h($key) ?>"><?= h($txt === '' ? '—' : $txt) ?></output></button> <small><?= h($it['unit'] ?? '') ?></small></span>
             <button class="icon-btn noprint" type="button" data-copy-text="<?= h($txt) ?>" title="คัดลอกตัวเลข" <?= $txt === '' ? 'disabled' : '' ?>><?= icon('copy', 16) ?></button>
+            <div class="cl-src noprint" id="src-<?= h($key) ?>" hidden>
+              <div class="cl-src-how"><?= icon('sigma', 14) ?> <code class="key"><?= h($key) ?></code> <?= h(rollup_source_text($it, $fieldById)) ?></div>
+              <?php if ($r['error']): ?><div class="ritem-err"><?= icon('alert', 14) ?> <?= h($r['error']) ?></div><?php endif; ?>
+              <?php if ($it['agg'] === 'formula' && preg_match_all('/\{([A-Za-z0-9_]+)\}/', (string) $it['formula'], $refs)): ?>
+                <table class="grid grid-compact">
+                  <?php foreach (array_unique($refs[1]) as $rk): $ref = $calc['items'][$rk] ?? null; ?>
+                    <tr><td><code class="key"><?= h($rk) ?></code></td><td><?= $ref ? h(mb_strimwidth($ref['item']['label'], 0, 110, '…')) : '<span class="muted">ไม่พบข้อสรุปนี้</span>' ?></td><td class="n"><?= $ref ? h(rollup_value_text($ref['value'], (int) $ref['item']['decimals'])) : '—' ?></td></tr>
+                  <?php endforeach; ?>
+                </table>
+              <?php elseif ($it['agg'] === 'manual'): ?>
+                <p class="small"><?= $it['method_note'] ? nl2br(h($it['method_note'])) : '<span class="muted">ไม่มีหมายเหตุว่าได้ตัวเลขมาอย่างไร</span>' ?></p>
+              <?php elseif ($it['agg'] === 'indicator' && !empty($r['indicator'])): ?>
+                <p class="small">เงื่อนไข: <?= h($r['indicator']['desc']) ?><?php if (can_view_all()): ?> · <a href="<?= url('indicators', ['k' => $it['indicator_key']] + ['ip' => json_arr($it['indicator_params'])]) ?>">ดูรายละเอียด</a><?php endif; ?></p>
+              <?php elseif ($r['contrib']): $sumC = 0.0; ?>
+                <table class="grid grid-compact cl-src-tbl">
+                  <thead><tr><th>ผู้ให้ข้อมูล</th><th>ขอบเขต</th><th>สถานะ</th><th class="n">ค่า</th></tr></thead>
+                  <tbody>
+                  <?php foreach ($r['contrib'] as $aid => $v): $as = $calc['assignments'][$aid]; $sumC += (float) $v; ?>
+                    <tr><td><a href="<?= url('submission', ['id' => $aid]) ?>"><?= h($as['full_name']) ?></a></td><td class="muted"><?= h($as['scope_label']) ?></td><td><?= status_chip($as['status']) ?></td><td class="n"><?= h(rollup_value_text((float) $v, (int) $it['decimals'])) ?></td></tr>
+                  <?php endforeach; ?>
+                  </tbody>
+                  <?php if (in_array($it['agg'], ['sum', 'count_rows', 'count_assign'], true)): ?><tfoot><tr><td colspan="3">รวม <?= count($r['contrib']) ?> ชิ้นงาน</td><td class="n"><?= h(rollup_value_text($sumC, (int) $it['decimals'])) ?></td></tr></tfoot><?php endif; ?>
+                </table>
+              <?php else: ?>
+                <p class="small muted">ยังไม่มีผู้ให้ข้อมูลที่ถูกนับในยอดนี้</p>
+              <?php endif; ?>
+              <?php if ($r['missing']): ?><p class="small muted">ไม่ได้ตอบข้อนี้ <?= count($r['missing']) ?> คน: <?= h(implode(', ', array_map(static fn ($a) => $calc['assignments'][$a]['full_name'] ?? '?', array_slice($r['missing'], 0, 12)))) ?><?= count($r['missing']) > 12 ? ' …' : '' ?></p><?php endif; ?>
+              <?php if ($it['method_note'] && $it['agg'] !== 'manual'): ?><p class="small muted">หมายเหตุ: <?= h($it['method_note']) ?></p><?php endif; ?>
+            </div>
           </li>
         <?php endforeach; ?>
       </ol>

@@ -805,3 +805,12 @@
   };
   q.addEventListener('input', apply); if (y) y.addEventListener('change', apply);
 })();
+
+/* send-out sheet: toggle the "where this total comes from" panel under each number */
+(function () {
+  document.querySelectorAll('[data-src-toggle]').forEach((btn) => btn.addEventListener('click', () => {
+    const panel = document.getElementById(btn.dataset.srcToggle); if (!panel) return;
+    panel.hidden = !panel.hidden;
+    btn.setAttribute('aria-expanded', String(!panel.hidden));
+  }));
+})();

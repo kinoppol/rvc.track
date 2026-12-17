@@ -1409,3 +1409,15 @@ main.main.is-loading.sk-keep-tabs > .section-tabs { display: flex !important; }
   .pub-top .brand-text small { display: none; }
 }
 @media print { .pub-top, .pub-actions, .pub-back, .pub-tools { display: none; } }
+
+/* send-out sheet: click a total to see where it came from */
+.cl-val-btn { all: unset; cursor: pointer; border-radius: 6px; }
+.cl-val-btn:hover output, .cl-val-btn[aria-expanded="true"] output { background: var(--brick-tint); }
+.cl-val-btn:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+.copylist li .cl-src { grid-column: 2 / -1; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 10px 12px; margin-top: 2px; }
+.cl-src-how { font-size: 13.5px; color: var(--ink-2); margin-bottom: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cl-src .grid { background: var(--card); }
+.cl-src tfoot td { font-weight: 700; }
+.cl-src p { margin: 6px 0 0; }
+.cl-hint { font-size: 12.5px; color: var(--muted); margin: 0 0 4px; }
+@media print { .cl-val-btn output { background: none !important; } }
