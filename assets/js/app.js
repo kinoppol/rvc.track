@@ -789,3 +789,17 @@
     if (pre) inp.value = pre.text;
   });
 })();
+
+/* public landing: filter result cards by text and fiscal year */
+(function () {
+  const box = document.querySelector('[data-pub-filter]'); if (!box) return;
+  const q = box.querySelector('[data-pub-q]'), y = box.querySelector('[data-pub-year]');
+  const cards = Array.from(document.querySelectorAll('[data-pub-card]')), none = document.querySelector('[data-pub-none]');
+  const apply = () => {
+    const terms = (q.value || '').toLowerCase().split(/\s+/).filter(Boolean), yr = y ? y.value : '';
+    let n = 0;
+    cards.forEach((c) => { const ok = terms.every((t) => c.dataset.search.includes(t)) && (!yr || c.dataset.year === yr); c.hidden = !ok; if (ok) n++; });
+    if (none) none.hidden = n > 0;
+  };
+  q.addEventListener('input', apply); if (y) y.addEventListener('change', apply);
+})();

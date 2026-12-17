@@ -81,6 +81,7 @@ layout_start('เข้าสู่ระบบ', '', ['body_class' => 'page-log
       <?php else: ?>
         <p class="hint">ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบเพื่อตั้งรหัสใหม่</p>
       <?php endif; ?>
+      <p class="hint login-public"><a href="<?= h(url('public')) ?>"><?= icon('chart', 15) ?> ดูผลการรวบรวมข้อมูลที่เผยแพร่ (ไม่ต้องเข้าสู่ระบบ)</a></p>
     </form>
   </section>
 </div>

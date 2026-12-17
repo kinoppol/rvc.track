@@ -18,6 +18,15 @@ if (is_post() && can_manage() && in_array((string) input('share'), ['mode', 'res
     }
     redirect('request', ['id' => $id]);
 }
+// publish / unpublish the roll-up totals on the public landing page
+if (is_post() && can_manage() && input('action') === 'publish' && requests_have_public_column()) {
+    $on = input('is_public') === '1';
+    $note = trim((string) input('public_note'));
+    q('UPDATE requests SET is_public = ?, public_note = ?, published_at = ' . ($on ? 'COALESCE(published_at, NOW())' : 'NULL') . ' WHERE id = ?', [$on ? 1 : 0, $note !== '' ? mb_substr($note, 0, 2000) : null, $id]);
+    audit($on ? 'request.publish' : 'request.unpublish', 'request', $id);
+    flash('ok', $on ? 'เผยแพร่ผลสรุปบนหน้าสาธารณะแล้ว' : 'ยกเลิกการเผยแพร่แล้ว');
+    redirect('request', ['id' => $id]);
+}
 // the request's coordinator keys in data themselves, naming whose data it is (creates the assignment if needed)
 if (is_post() && can_manage() && input('action') === 'fill_for') {
     if ($req['status'] !== 'open') {
@@ -197,6 +206,29 @@ request_header($req, 'request');
       </form>
       <form method="post"><?= csrf_field() ?><input type="hidden" name="share" value="reset">
         <button class="link-btn small" data-confirm="สร้างลิงก์ใหม่? ลิงก์เดิมที่ส่งไปแล้วจะใช้ไม่ได้">ยกเลิกลิงก์เดิมและสร้างใหม่</button></form>
+    </section>
+    <?php endif; ?>
+    <?php if (can_manage() && requests_have_public_column()):
+        $isPub = (int) ($req['is_public'] ?? 0) === 1;
+        $nItems = (int) q_val('SELECT COUNT(*) FROM rollup_items WHERE request_id = ?', [$id]); ?>
+    <section class="card card-pad pubcard<?= $isPub ? ' is-on' : '' ?>">
+      <h3 class="h3"><?= icon('chart') ?> เผยแพร่ผลสู่สาธารณะ</h3>
+      <p class="hint">แสดง<b>เฉพาะยอดรวม</b>จากหน้า “สรุปตามแบบ สอศ.” บนหน้าแรกที่บุคคลทั่วไปดูได้โดยไม่ต้องเข้าสู่ระบบ — ไม่แสดงชื่อผู้ให้ข้อมูล ตัวเลขรายคน หมายเหตุ หรือไฟล์หลักฐาน</p>
+      <?php if (!$nItems): ?><p class="hint warn-text">ยังไม่มีข้อสรุป — <a href="<?= url('rollup', ['id' => $id]) ?>">เพิ่มข้อสรุป</a> ก่อน หน้าสาธารณะจึงจะมีตัวเลขให้ดู</p><?php endif; ?>
+      <?php if ($req['status'] === 'draft'): ?><p class="hint warn-text">คำขอยังเป็น “ร่าง” — จะปรากฏบนหน้าสาธารณะเมื่อเปิดรับข้อมูลแล้ว</p><?php endif; ?>
+      <form method="post" class="pub-form">
+        <?= csrf_field() ?><input type="hidden" name="action" value="publish">
+        <label class="check"><input type="checkbox" name="is_public" value="1" <?= $isPub ? 'checked' : '' ?>> เผยแพร่ผลสรุปของคำขอนี้</label>
+        <label class="field"><span>คำอธิบายสำหรับบุคคลทั่วไป <small class="muted">(ไม่บังคับ)</small></span>
+          <textarea class="input" name="public_note" rows="2" maxlength="2000" placeholder="เช่น ข้อมูลนี้ใช้ประกอบการจัดสรรงบประมาณ…"><?= h($req['public_note'] ?? '') ?></textarea></label>
+        <button class="btn btn-sm btn-primary" type="submit">บันทึก</button>
+      </form>
+      <?php if ($isPub): $pl = absolute_url('public', ['id' => $id]); ?>
+        <div class="sharelink">
+          <input class="input input-sm mono" id="publink" value="<?= h($pl) ?>" readonly onclick="this.select()">
+          <a class="btn btn-sm" href="<?= h(url('public', ['id' => $id])) ?>" target="_blank" rel="noopener"><?= icon('eye', 15) ?> ดู</a>
+        </div>
+      <?php endif; ?>
     </section>
     <?php endif; ?>
     <section class="card card-pad">
