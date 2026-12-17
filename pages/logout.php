@@ -1,5 +1,12 @@
 <?php
 declare(strict_types=1);
+// signing out while impersonating returns to the admin's own account
+if (impersonator_id()) {
+    $as = current_user()['full_name'] ?? '';
+    impersonate_stop();
+    flash('ok', 'เลิกสวมสิทธิ์' . ($as !== '' ? ' ' . $as : '') . ' แล้ว — กลับเป็นผู้ดูแลระบบ');
+    redirect('users');
+}
 if (current_user()) {
     audit('auth.logout', 'user', user_id());
 }

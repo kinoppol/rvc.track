@@ -148,13 +148,16 @@ function layout_start(string $title, string $active = '', array $opts = []): voi
       <span class="avatar"><?= h(initials($u['full_name'])) ?></span>
       <div><b><?= h($u['full_name']) ?></b><small><?= h(role_labels()[$u['role']] ?? $u['role']) ?></small></div>
       <a href="<?= url('profile') ?>" title="ข้อมูลส่วนตัว / รหัสผ่าน"><?= icon('key', 16) ?></a>
-      <a href="<?= url('logout') ?>" title="ออกจากระบบ"><?= icon('logout', 16) ?></a>
+      <a href="<?= url('logout') ?>" title="<?= impersonator_id() ? 'ลงชื่อออก — กลับเป็นผู้ดูแลระบบ' : 'ออกจากระบบ' ?>"><?= icon('logout', 16) ?></a>
     </div>
   </aside>
   <button class="rail-toggle" type="button" data-toggle-rail aria-label="เมนู"><span></span><span></span><span></span></button>
   <main class="main">
 <?php else: ?>
 <main class="main main-bare">
+<?php endif; ?>
+<?php if ($u && ($imp = impersonator())): ?>
+    <div class="imp-bar" role="status"><?= icon('key', 16) ?><span>คุณ (<b><?= h($imp['full_name']) ?></b>) กำลังสวมสิทธิ์เป็น <b><?= h($u['full_name']) ?></b> · <?= h(role_labels()[$u['role']] ?? $u['role']) ?></span><a class="btn btn-sm" href="<?= url('logout') ?>"><?= icon('logout', 16) ?> ลงชื่อออก · กลับเป็นผู้ดูแลระบบ</a></div>
 <?php endif; ?>
 <?php if ($u) { echo section_tabs((string) ($_GET['r'] ?? 'home')); } ?>
 <?php foreach (flashes() as $f): ?>

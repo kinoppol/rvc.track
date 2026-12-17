@@ -259,6 +259,10 @@ function agg_labels(): array
 
 function audit(string $action, string $entity = '', ?int $entityId = null, array $detail = []): void
 {
+    // actions taken while an admin is impersonating are logged as the user, tagged with the admin
+    if (function_exists('impersonator_id') && impersonator_id()) {
+        $detail['impersonated_by'] = impersonator_id();
+    }
     try {
         q('INSERT INTO audit_log (user_id, action, entity, entity_id, detail_json, ip, created_at) VALUES (?,?,?,?,?,?,NOW())', [
             current_user()['id'] ?? null,
