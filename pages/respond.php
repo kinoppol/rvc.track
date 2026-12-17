@@ -159,7 +159,7 @@ foreach ($fields as $f) {
 }
 $due = $a['due_date'] ?: $req['due_date'];
 
-layout_start($req['title'], 'tasks');
+layout_start($req['title'], $onBehalf ? 'requests' : 'tasks');
 if ($preview) {
     page_head($req['title'], h($req['code']) . ' · ตัวอย่างแบบฟอร์ม', '<a class="btn btn-sm" href="' . url('builder', ['id' => $req['id']]) . '">' . icon('back', 16) . ' กลับไปแก้แบบฟอร์ม</a>');
     echo '<div class="preview-bar" role="note">' . icon('eye', 18) . '<div><b>โหมดตัวอย่าง</b> หน้านี้คือสิ่งที่ผู้ให้ข้อมูลจะเห็น ลองกรอก เพิ่มแถว หรือกดปุ่มได้ แต่ข้อมูลจะไม่ถูกบันทึก</div></div>';
@@ -290,7 +290,7 @@ if ($preview) {
                             <?php elseif ($c['type'] === 'date'): ?>
                               <input class="input" type="date" name="<?= h($nm) ?>" value="<?= h($cv) ?>">
                             <?php else: ?>
-                              <input class="input" name="<?= h($nm) ?>" value="<?= h($cv) ?>">
+                              <input class="input" name="<?= h($nm) ?>" value="<?= h($cv) ?>" data-suggest autocomplete="off" title="เลือกจากที่กรอกในแถวก่อนหน้า หรือพิมพ์ใหม่">
                             <?php endif; ?>
                           </td>
                         <?php endforeach; ?>

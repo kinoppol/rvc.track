@@ -244,6 +244,9 @@ function oa_upsert_user(array $u, array &$stats): int
     $apiUsername = strtolower(trim((string) ($u['username'] ?? '')));
     $apiUsername = preg_match('/^[a-z0-9._\-]{3,64}$/', $apiUsername) ? $apiUsername : null; // same rule as the users page
 
+    // position + duties[] arrive only when the app has the `duties` scope: leave stored values alone otherwise
+    $rms = oa_rms_fields($u);
+
     $local = q_one('SELECT * FROM users WHERE oa_user_id = ?', [$oaId]);
     if (!$local && $apiUsername !== null) {
         // link an existing local (non-admin) account with the same username, once
@@ -263,10 +266,26 @@ function oa_upsert_user(array $u, array &$stats): int
             $status === 'active' ? 1 : 0, $oaId, $type, $dept, $status,
         ]);
         $stats['added'] = ($stats['added'] ?? 0) + 1;
-        return (int) db()->lastInsertId();
+        $newId = (int) db()->lastInsertId();
+        if ($rms) {
+            if (($rms['oa_position'] ?? null) !== null) {
+                $rms['position'] = $rms['oa_position'];
+            }
+            $cols = implode(', ', array_map(static fn ($k) => "$k = ?", array_keys($rms)));
+            q("UPDATE users SET $cols WHERE id = ?", [...array_values($rms), $newId]);
+        }
+        return $newId;
     }
 
     $sets = ['full_name' => $name, 'oa_user_type' => $type, 'oa_department' => $dept, 'oa_status' => $status];
+    if ($rms) {
+        // keep the local ตำแหน่ง in step with RMS unless an admin typed something different here
+        if (array_key_exists('oa_position', $rms) && $rms['oa_position'] !== null
+            && (trim((string) $local['position']) === '' || (string) $local['position'] === (string) ($local['oa_position'] ?? ''))) {
+            $rms['position'] = $rms['oa_position'];
+        }
+        $sets += $rms;
+    }
     if ($email !== null) {
         $sets['email'] = $email;
     }
@@ -296,6 +315,117 @@ function oa_upsert_user(array $u, array &$stats): int
         $stats['unchanged'] = ($stats['unchanged'] ?? 0) + 1;
     }
     return (int) $local['id'];
+}
+
+/** Does the users table have the RMS columns yet (migration 0023)? Cached per request. */
+function users_have_rms_columns(): bool
+{
+    static $has = null;
+    if ($has === null) {
+        try {
+            $has = (bool) q_one("SHOW COLUMNS FROM users LIKE 'oa_duties'");
+        } catch (Throwable) {
+            $has = false;
+        }
+    }
+    return $has;
+}
+
+/**
+ * RMS position/duties from an RVC-ONE user object → users columns. [] when the payload has neither
+ * (the app lacks the `duties` scope), so stored values are never wiped by a payload that simply omits them.
+ */
+function oa_rms_fields(array $u): array
+{
+    if (!users_have_rms_columns() || (!array_key_exists('position', $u) && !array_key_exists('duties', $u))) {
+        return [];
+    }
+    $out = [];
+    if (array_key_exists('position', $u)) {
+        $pos = trim((string) ($u['position'] ?? ''));
+        $out['oa_position'] = $pos !== '' ? mb_substr($pos, 0, 191) : null;
+    }
+    if (array_key_exists('duties', $u)) {
+        $list = [];
+        foreach ((array) $u['duties'] as $d) {
+            if (!is_array($d) || trim((string) ($d['role'] ?? '')) === '') {
+                continue;
+            }
+            $clean = static fn ($v) => ($v = trim((string) ($v ?? ''))) !== '' ? mb_substr($v, 0, 191) : null;
+            $list[] = ['role' => $clean($d['role']), 'unit' => $clean($d['unit'] ?? null), 'division' => $clean($d['division'] ?? null), 'unit_type' => $clean($d['unit_type'] ?? null)];
+            if (count($list) >= 50) {
+                break;
+            }
+        }
+        $out['oa_duties'] = $list ? json_encode($list, JSON_UNESCAPED_UNICODE) : null;
+    }
+    return $out;
+}
+
+/** Stored duties of a user row: list of {role, unit, division, unit_type}. */
+function user_duties(array $user): array
+{
+    $d = json_decode((string) ($user['oa_duties'] ?? ''), true);
+    return is_array($d) ? $d : [];
+}
+
+/** Role groups used to filter people when assigning work. */
+const STAFF_ROLE_GROUPS = [
+    'head_unit' => 'หัวหน้างาน',
+    'head_dept' => 'หัวหน้าแผนก',
+    'deputy'    => 'รองผู้อำนวยการ',
+    'teacher'   => 'ครู',
+    'officer'   => 'เจ้าหน้าที่',
+];
+
+/**
+ * Which STAFF_ROLE_GROUPS a person belongs to, from RMS position/duties (falls back to the local ตำแหน่ง).
+ * เจ้าหน้าที่ = staff who are neither teachers nor executives. Someone with no position data at all gets [].
+ */
+function staff_role_groups(array $user): array
+{
+    $duties = user_duties($user);
+    $pos = trim((string) (($user['oa_position'] ?? '') ?: ($user['position'] ?? '')));
+    $roles = array_map(static fn ($d) => (string) $d['role'], $duties);
+    $all = implode(' | ', array_merge([$pos], $roles));
+    $g = [];
+    $isDirector = false;
+    foreach (array_merge([['role' => $pos, 'unit_type' => null]], $duties) as $d) {
+        $role = trim((string) ($d['role'] ?? ''));
+        if ($role === '') {
+            continue;
+        }
+        $type = (string) ($d['unit_type'] ?? '');
+        if (str_contains($role, 'รองผู้อำนวยการ')) {
+            $g['deputy'] = true;
+        } elseif (str_starts_with($role, 'ผู้อำนวยการ')) {
+            $isDirector = true;
+        } elseif (str_starts_with($role, 'หัวหน้า')) {
+            if ($type === 'แผนกวิชา' || str_contains($role, 'แผนก') || str_contains($role, 'ภาควิชา')) {
+                $g['head_dept'] = true;
+            } elseif ($type === 'งาน' || str_starts_with($role, 'หัวหน้างาน')) {
+                $g['head_unit'] = true;
+            }
+        }
+    }
+    if (preg_match('/ครู|อาจารย์/u', $all)) {
+        $g['teacher'] = true;
+    }
+    if (!isset($g['teacher']) && !isset($g['deputy']) && !$isDirector && trim($all, ' |') !== '') {
+        $g['officer'] = true;
+    }
+    return array_keys(array_intersect_key(STAFF_ROLE_GROUPS, $g));
+}
+
+/** Short duty summary for lists: "หัวหน้างาน งานติดตามฯ · ครูประจำ แผนกวิชา IT". */
+function user_duties_line(array $user, int $max = 3): string
+{
+    $parts = [];
+    foreach (user_duties($user) as $d) {
+        $parts[] = trim($d['role'] . ' ' . ($d['unit'] ?? ''));
+    }
+    $more = count($parts) - $max;
+    return implode(' · ', array_slice($parts, 0, $max)) . ($more > 0 ? " · +{$more}" : '');
 }
 
 /**

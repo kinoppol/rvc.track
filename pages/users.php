@@ -100,15 +100,33 @@ $created = $_SESSION['created_pw'] ?? [];
 unset($_SESSION['created_pw']);
 $editId = input_int('edit');
 $edit = $editId ? q_one('SELECT * FROM users WHERE id = ?', [$editId]) : null;
-$search = (string) input('q');
-$params = [];
-$sql = 'SELECT u.*, d.name AS dept, (SELECT COUNT(*) FROM assignments a WHERE a.user_id = u.id) AS tasks FROM users u LEFT JOIN departments d ON d.id = u.department_id';
+/* ---------- list: server-side datatable (filters · sort · paging), state kept in the query string ---------- */
+$search = trim((string) input('q'));
 $oaFilter = (string) input('oa');
 $oaFilters = ['linked' => 'เชื่อมกับ RVC-ONE', 'suspended' => 'ถูกระงับตาม RVC-ONE', 'local' => 'บัญชีในระบบนี้อย่างเดียว'];
+$roleFilter = (string) input('role');
+$statusFilter = (string) input('status');
+$statusFilters = ['active' => 'เปิดใช้งาน', 'inactive' => 'ปิดใช้งาน', 'temp' => 'ยังใช้รหัสชั่วคราว', 'never' => 'ยังไม่เคยเข้าใช้'];
+$grpFilter = (string) input('grp');
+$deptFilter = input_int('dept');
+$sortCols = [
+    'name' => 'u.full_name', 'username' => 'u.username', 'dept' => "COALESCE(d.name, u.oa_department, '')",
+    'role' => 'u.role', 'tasks' => 'tasks', 'login' => 'u.last_login_at',
+];
+$sort = isset($sortCols[(string) input('sort')]) ? (string) input('sort') : 'name';
+$dir = input('dir') === 'desc' ? 'desc' : 'asc';
+$perOptions = [25, 50, 100, 0];
+$per = input_int('per', 25);
+$per = in_array($per, $perOptions, true) ? $per : 25;
+$page = max(1, input_int('page'));
+
 $conds = [];
+$params = [];
 if ($search !== '') {
-    $conds[] = '(u.full_name LIKE ? OR u.username LIKE ? OR d.name LIKE ?)';
-    $params = ["%$search%", "%$search%", "%$search%"];
+    $like = '%' . $search . '%';
+    $conds[] = '(u.full_name LIKE ? OR u.username LIKE ? OR d.name LIKE ? OR u.oa_department LIKE ? OR u.position LIKE ? OR u.email LIKE ?'
+        . (users_have_rms_columns() ? ' OR u.oa_position LIKE ? OR u.oa_duties LIKE ?' : '') . ')';
+    $params = array_merge($params, array_fill(0, users_have_rms_columns() ? 8 : 6, $like));
 }
 if ($oaFilter === 'linked') {
     $conds[] = 'u.oa_user_id IS NOT NULL';
@@ -117,10 +135,54 @@ if ($oaFilter === 'linked') {
 } elseif ($oaFilter === 'local') {
     $conds[] = 'u.oa_user_id IS NULL';
 }
-if ($conds) {
-    $sql .= ' WHERE ' . implode(' AND ', $conds);
+if (isset(role_labels()[$roleFilter])) {
+    $conds[] = 'u.role = ?';
+    $params[] = $roleFilter;
 }
-$users = q_all($sql . ' ORDER BY u.is_active DESC, d.name, u.full_name', $params);
+if ($statusFilter === 'active') {
+    $conds[] = 'u.is_active = 1';
+} elseif ($statusFilter === 'inactive') {
+    $conds[] = 'u.is_active = 0';
+} elseif ($statusFilter === 'temp') {
+    $conds[] = 'u.must_change_password = 1';
+} elseif ($statusFilter === 'never') {
+    $conds[] = 'u.last_login_at IS NULL';
+}
+if ($deptFilter) {
+    $conds[] = '(u.department_id = ? OR d.parent_id = ?)';
+    array_push($params, $deptFilter, $deptFilter);
+}
+$sql = 'SELECT u.*, d.name AS dept, (SELECT COUNT(*) FROM assignments a WHERE a.user_id = u.id) AS tasks
+    FROM users u LEFT JOIN departments d ON d.id = u.department_id'
+    . ($conds ? ' WHERE ' . implode(' AND ', $conds) : '')
+    . ' ORDER BY ' . $sortCols[$sort] . ($sort === 'login' ? ($dir === 'asc' ? ' IS NULL, u.last_login_at ASC' : ' DESC') : ' ' . strtoupper($dir))
+    . ', u.full_name';
+$all = q_all($sql, $params);
+// role groups come from RMS duties/position (PHP), so that filter runs after SQL
+if (isset(STAFF_ROLE_GROUPS[$grpFilter])) {
+    $all = array_values(array_filter($all, static fn ($u) => in_array($grpFilter, staff_role_groups($u), true)));
+}
+$total = count($all);
+$pages = $per ? max(1, (int) ceil($total / $per)) : 1;
+$page = min($page, $pages);
+$users = $per ? array_slice($all, ($page - 1) * $per, $per) : $all;
+$from = $total ? ($per ? ($page - 1) * $per + 1 : 1) : 0;
+$to = $per ? min($total, $page * $per) : $total;
+$totalAll = (int) q_val('SELECT COUNT(*) FROM users');
+
+$state = array_filter(['q' => $search, 'oa' => isset($oaFilters[$oaFilter]) ? $oaFilter : '', 'role' => isset(role_labels()[$roleFilter]) ? $roleFilter : '',
+    'status' => isset($statusFilters[$statusFilter]) ? $statusFilter : '', 'grp' => isset(STAFF_ROLE_GROUPS[$grpFilter]) ? $grpFilter : '',
+    'dept' => $deptFilter ?: '', 'sort' => $sort !== 'name' ? $sort : '', 'dir' => $dir !== 'asc' ? $dir : '', 'per' => $per !== 25 ? (string) $per : ''], static fn ($v) => $v !== '');
+$link = static fn (array $over = []) => url('users', array_filter(array_merge($state, $over), static fn ($v) => $v !== '' && $v !== null));
+$sortTh = static function (string $key, string $label, string $cls = '') use ($sort, $dir, $link): string {
+    $on = $sort === $key;
+    $next = $on && $dir === 'asc' ? 'desc' : 'asc';
+    $arrow = $on ? ($dir === 'asc' ? '▲' : '▼') : '↕';
+    return '<th class="' . $cls . ($on ? ' th-sorted' : '') . '" aria-sort="' . ($on ? ($dir === 'asc' ? 'ascending' : 'descending') : 'none') . '">'
+        . '<a class="th-sort" href="' . h($link(['sort' => $key === 'name' && $next === 'asc' ? '' : $key, 'dir' => $next === 'asc' ? '' : 'desc', 'page' => ''])) . '">'
+        . h($label) . ' <i>' . $arrow . '</i></a></th>';
+};
+$activeFilters = count(array_intersect_key($state, array_flip(['q', 'oa', 'role', 'status', 'grp', 'dept'])));
 
 layout_start('ผู้ใช้งาน', 'users');
 page_head('ผู้ใช้งาน', 'บุคลากรที่ได้รับมอบหมายให้ส่งข้อมูล', '<a class="btn btn-primary" href="#new">' . icon('plus', 16) . ' เพิ่มผู้ใช้</a>');
@@ -133,26 +195,43 @@ if ($created): ?>
   </section>
 <?php endif; ?>
 
-<form class="filters" method="get"><input type="hidden" name="r" value="users">
-  <label class="search"><?= icon('search', 16) ?><input class="input" name="q" value="<?= h($search) ?>" placeholder="ค้นหาชื่อ ชื่อผู้ใช้ หรือสังกัด"></label><?php if (isset($oaFilters[$oaFilter])): ?><input type="hidden" name="oa" value="<?= h($oaFilter) ?>"><?php endif; ?><button class="btn">ค้นหา</button></form>
-<?php if (isset($oaFilters[$oaFilter])): ?>
-  <div class="filter-note"><?= icon('search', 16) ?><span>แสดงเฉพาะ: <?= h($oaFilters[$oaFilter]) ?> — <?= count($users) ?> คน</span><a class="link" href="<?= url('users') ?>">ดูทั้งหมด</a></div>
-<?php endif; ?>
+<form class="dt-toolbar" method="get" data-dt-form>
+  <input type="hidden" name="r" value="users">
+  <?php foreach (['sort', 'dir', 'per'] as $k): if (isset($state[$k])): ?><input type="hidden" name="<?= $k ?>" value="<?= h($state[$k]) ?>"><?php endif; endforeach; ?>
+  <label class="search dt-search"><?= icon('search', 16) ?><input class="input" type="search" name="q" value="<?= h($search) ?>" placeholder="ค้นหาชื่อ ชื่อผู้ใช้ ตำแหน่ง หน้าที่ สังกัด หรืออีเมล"></label>
+  <select class="input" name="grp" aria-label="ตำแหน่ง/หน้าที่"><option value="">ทุกตำแหน่ง/หน้าที่</option><?php foreach (STAFF_ROLE_GROUPS as $k => $v): ?><option value="<?= $k ?>" <?= $grpFilter === $k ? 'selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select>
+  <select class="input" name="dept" aria-label="สังกัด"><option value="">ทุกสังกัด</option><?php foreach ($depts as $d): ?><option value="<?= (int) $d['id'] ?>" <?= $deptFilter === (int) $d['id'] ? 'selected' : '' ?>><?= $d['parent'] ? '— ' : '' ?><?= h($d['name']) ?></option><?php endforeach; ?></select>
+  <select class="input" name="role" aria-label="บทบาท"><option value="">ทุกบทบาท</option><?php foreach (role_labels() as $k => $v): ?><option value="<?= $k ?>" <?= $roleFilter === $k ? 'selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select>
+  <select class="input" name="status" aria-label="สถานะ"><option value="">ทุกสถานะ</option><?php foreach ($statusFilters as $k => $v): ?><option value="<?= $k ?>" <?= $statusFilter === $k ? 'selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select>
+  <select class="input" name="oa" aria-label="ที่มาของบัญชี"><option value="">ทุกที่มา</option><?php foreach ($oaFilters as $k => $v): ?><option value="<?= $k ?>" <?= $oaFilter === $k ? 'selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select>
+  <button class="btn">กรอง</button>
+  <?php if ($activeFilters): ?><a class="btn btn-ghost" href="<?= h(url('users', array_intersect_key($state, array_flip(['sort', 'dir', 'per'])))) ?>">ล้างตัวกรอง</a><?php endif; ?>
+</form>
+
+<div class="dt-info">
+  <span><?= $total ? 'แสดง <b>' . number_format($from) . '–' . number_format($to) . '</b> จาก <b>' . number_format($total) . '</b> คน' : 'ไม่พบผู้ใช้ตามเงื่อนไข' ?><?= $activeFilters ? ' <span class="muted">(กรองจากทั้งหมด ' . number_format($totalAll) . ' คน)</span>' : '' ?></span>
+  <form method="get" class="dt-per" data-dt-form>
+    <?php foreach ($state as $k => $v): if ($k !== 'per'): ?><input type="hidden" name="<?= h($k) ?>" value="<?= h((string) $v) ?>"><?php endif; endforeach; ?>
+    <input type="hidden" name="r" value="users">
+    <label>แสดง <select class="input input-sm" name="per"><?php foreach ($perOptions as $n): ?><option value="<?= $n ?>" <?= $per === $n ? 'selected' : '' ?>><?= $n ?: 'ทั้งหมด' ?></option><?php endforeach; ?></select> แถว/หน้า</label>
+  </form>
+</div>
 
 <div class="tbl-wrap">
-<table class="grid">
-  <thead><tr><th>ชื่อ-สกุล</th><th>ชื่อผู้ใช้</th><th>สังกัด</th><th>บทบาท</th><th class="n">งาน</th><th>เข้าใช้ล่าสุด</th><th></th></tr></thead>
+<table class="grid dt">
+  <thead><tr><?= $sortTh('name', 'ชื่อ-สกุล') ?><?= $sortTh('username', 'ชื่อผู้ใช้') ?><?= $sortTh('dept', 'สังกัด') ?><?= $sortTh('role', 'บทบาท') ?><?= $sortTh('tasks', 'งาน', 'n') ?><?= $sortTh('login', 'เข้าใช้ล่าสุด') ?><th></th></tr></thead>
   <tbody>
-  <?php foreach ($users as $u): ?>
+  <?php if (!$users): ?><tr><td colspan="7" class="dt-empty">ไม่พบผู้ใช้ตามเงื่อนไข<?= $activeFilters ? ' — <a href="' . h(url('users')) . '">ล้างตัวกรอง</a>' : '' ?></td></tr><?php endif; ?>
+  <?php foreach ($users as $u): $pos = ($u['oa_position'] ?? '') ?: ($u['position'] ?? ''); $dl = user_duties_line($u, 2); ?>
     <tr class="<?= $u['is_active'] ? '' : 'row-off' ?>">
-      <td><b><?= h($u['full_name']) ?></b><small class="block-sm"><?= h($u['position'] ?: '') ?></small></td>
+      <td><b><?= h($u['full_name']) ?></b><?php if ($pos): ?><small class="block-sm"><?= h($pos) ?></small><?php endif; ?><?php if ($dl !== ''): ?><small class="block-sm up-duty"><?= h($dl) ?></small><?php endif; ?></td>
       <td><code><?= h($u['username']) ?></code><?= $u['must_change_password'] ? ' <span class="chip chip-est">รหัสชั่วคราว</span>' : '' ?><?= !empty($u['oa_user_id']) ? ' <span class="chip chip-oa" title="RVC-ONE #' . (int) $u['oa_user_id'] . '">RVC-ONE</span>' : '' ?></td>
-      <td><?= h($u['dept'] ?: ($u['oa_department'] ?? '') ?: '—') ?></td>
+      <td class="dt-dept"><?= h($u['dept'] ?: ($u['oa_department'] ?? '') ?: '—') ?></td>
       <td><?= h(role_labels()[$u['role']] ?? $u['role']) ?><?= $u['is_active'] ? '' : ' · <b>ปิดใช้งาน</b>' ?></td>
       <td class="n"><?= (int) $u['tasks'] ?></td>
-      <td><small><?= thai_date($u['last_login_at'], true) ?></small></td>
+      <td><small><?= $u['last_login_at'] ? thai_date($u['last_login_at'], true) : '—' ?></small></td>
       <td class="actions">
-        <a class="btn btn-sm btn-ghost" href="<?= url('users', ['edit' => $u['id']]) ?>#new">แก้ไข</a>
+        <a class="btn btn-sm btn-ghost" href="<?= h($link(['edit' => $u['id'], 'page' => $page > 1 ? $page : ''])) ?>#new">แก้ไข</a>
         <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>"><button class="btn btn-sm btn-ghost" name="action" value="reset" data-confirm="ตั้งรหัสผ่านชั่วคราวใหม่ให้ <?= h($u['full_name']) ?>?">รีเซ็ตรหัส</button></form>
       </td>
     </tr>
@@ -160,6 +239,22 @@ if ($created): ?>
   </tbody>
 </table>
 </div>
+
+<?php if ($pages > 1): ?>
+<nav class="dt-pager" aria-label="เลือกหน้า">
+  <?php
+  $win = array_unique(array_filter([1, $page - 2, $page - 1, $page, $page + 1, $page + 2, $pages], static fn ($p) => $p >= 1 && $p <= $pages));
+  sort($win);
+  $pg = static fn (int $p) => $link(['page' => $p > 1 ? $p : '']);
+  ?>
+  <?php if ($page > 1): ?><a class="pg" href="<?= h($pg($page - 1)) ?>" rel="prev">‹ ก่อนหน้า</a><?php else: ?><span class="pg pg-off">‹ ก่อนหน้า</span><?php endif; ?>
+  <?php $prevP = 0; foreach ($win as $p): ?>
+    <?php if ($p - $prevP > 1): ?><span class="pg-gap">…</span><?php endif; ?>
+    <?php if ($p === $page): ?><span class="pg pg-on" aria-current="page"><?= $p ?></span><?php else: ?><a class="pg" href="<?= h($pg($p)) ?>"><?= $p ?></a><?php endif; ?>
+  <?php $prevP = $p; endforeach; ?>
+  <?php if ($page < $pages): ?><a class="pg" href="<?= h($pg($page + 1)) ?>" rel="next">ถัดไป ›</a><?php else: ?><span class="pg pg-off">ถัดไป ›</span><?php endif; ?>
+</nav>
+<?php endif; ?>
 
 <div class="cols cols-2" id="new">
   <form method="post" class="card card-pad form-grid">

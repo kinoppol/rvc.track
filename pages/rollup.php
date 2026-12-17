@@ -118,20 +118,6 @@ foreach ($fields as $f) {
     }
 }
 
-function rollup_source_text(array $it, array $fieldById): string
-{
-    $f = $fieldById[(int) $it['field_id']] ?? null;
-    $filter = json_arr($it['filter_json']);
-    $ftxt = $filter ? ' เมื่อ ' . implode(' และ ', array_map(static fn ($x) => $x['col'] . ' ∈ {' . implode(', ', $x['values']) . '}', $filter)) : '';
-    return match ($it['agg']) {
-        'formula' => 'สูตร ' . $it['formula'],
-        'manual' => 'กรอกเอง' . ($it['method_note'] ? ' — ' . $it['method_note'] : ''),
-        'indicator' => 'ตัวชี้วัด ศธ.02: ' . (ind_definitions()[$it['indicator_key']]['label'] ?? '?') . ' — ' . ind_params_text((string) $it['indicator_key'], ind_params(json_arr($it['indicator_params'] ?? null))),
-        'count_rows' => 'นับแถวใน [' . ($f['field_key'] ?? '?') . ']' . $ftxt,
-        'count_assign' => 'นับผู้ตอบข้อ [' . ($f['field_key'] ?? '?') . ']' . ($filter ? ' ที่ตอบ ' . implode(', ', $filter[0]['values']) : ' ที่ตอบแล้ว'),
-        default => agg_labels()[$it['agg']] . ' ของ [' . ($f['field_key'] ?? '?') . ($it['column_key'] ? '.' . $it['column_key'] : '') . ']' . $ftxt,
-    };
-}
 
 function rollup_editor(array $it, string $action, int $reqId, array $fields, array $tableCols): void
 {

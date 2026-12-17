@@ -16,13 +16,15 @@ require __DIR__ . '/src/indicators.php';
 require __DIR__ . '/src/ic.php';
 require __DIR__ . '/src/oa.php';
 require __DIR__ . '/src/ai.php';
+require __DIR__ . '/src/public.php';
 
 session_boot();
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: same-origin');
 
-$route = (string) ($_GET['r'] ?? 'home');
+// no route: staff land on their dashboard, everyone else on the public results page
+$route = (string) ($_GET['r'] ?? (current_user() ? 'home' : 'public'));
 if (!preg_match('/^[a-z][a-z0-9_]*$/', $route) || !is_file(__DIR__ . '/pages/' . $route . '.php')) {
     http_response_code(404);
     $route = 'notfound';

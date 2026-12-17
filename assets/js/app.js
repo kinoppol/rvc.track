@@ -60,6 +60,31 @@
     last.after(tr); recalc(table); const first = tr.querySelector('input, select'); if (first) first.focus();
   }));
 
+  /* table text cells: suggest what was already typed in the same column of other rows
+     (a native <datalist>, so new text can still be typed and nothing is clipped by the table's scroll box) */
+  const suggestCol = (inp) => { const m = inp.name.match(/^(f\d+)\[\d+\]\[([^\]]+)\]$/); return m ? m[1] + '-' + m[2] : null; };
+  const fillSuggest = (inp) => {
+    const table = inp.closest('table[data-table-editor]'); const col = suggestCol(inp); if (!table || !col) return 0;
+    const id = 'sg-' + col.replace(/[^\w-]/g, '_');
+    let dl = document.getElementById(id);
+    if (!dl) { dl = document.createElement('datalist'); dl.id = id; document.body.append(dl); }
+    const seen = new Set();
+    $$('input[data-suggest]', table).forEach((o) => {
+      if (o === inp || suggestCol(o) !== col) return;
+      const v = o.value.trim(); if (v) seen.add(v);
+    });
+    dl.replaceChildren(...Array.from(seen).sort((a, b) => a.localeCompare(b, 'th')).map((v) => { const op = document.createElement('option'); op.value = v; return op; }));
+    inp.setAttribute('list', id);
+    return seen.size;
+  };
+  document.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('input[data-suggest]')) fillSuggest(e.target); });
+  document.addEventListener('click', (e) => {
+    const inp = e.target.closest && e.target.closest('input[data-suggest]'); if (!inp || inp.value) return;
+    // the browser's own ▾ (right edge) already toggles the list — opening it again here would close it
+    if (e.clientX > inp.getBoundingClientRect().right - 36) return;
+    if (fillSuggest(inp) && inp.showPicker) { try { inp.showPicker(); } catch (_) {} }
+  });
+
   /* show / hide inputs by a selector value (builder & roll-up editors) */
   function bindSwitch(scope, selectSel, showAttr, hideAttr) {
     const sel = $(selectSel, scope); if (!sel) return;
@@ -114,10 +139,156 @@
   /* user picker */
   $$('[data-filter-list]').forEach((inp) => inp.addEventListener('input', () => {
     const q = inp.value.trim().toLowerCase(); const box = $(inp.dataset.filterList);
-    $$('.upitem', box).forEach((it) => { it.hidden = q !== '' && !it.dataset.text.toLowerCase().includes(q); });
+    const role = box.dataset.role || '';
+    $$('.upitem', box).forEach((it) => {
+      const roleOk = role === '' || (' ' + (it.dataset.cats || '') + ' ').includes(' ' + role + ' ');
+      it.hidden = (q !== '' && !it.dataset.text.toLowerCase().includes(q)) || !roleOk;
+    });
     $$('.upgroup', box).forEach((g) => { g.hidden = $$('.upitem', g).every((it) => it.hidden); });
     $$('[data-filter-text]', box).forEach((it) => { it.hidden = q !== '' && !it.dataset.filterText.includes(q); });
   }));
+  /* role filter chips (assign page): narrow the people list together with the search box */
+  $$('[data-role-filter]').forEach((bar) => {
+    const box = $(bar.dataset.roleFilter);
+    const search = $('[data-filter-list="' + bar.dataset.roleFilter + '"]');
+    $$('.rf-chip', bar).forEach((chip) => chip.addEventListener('click', () => {
+      $$('.rf-chip', bar).forEach((c) => c.classList.toggle('is-on', c === chip));
+      box.dataset.role = chip.dataset.role;
+      if (search) { search.dispatchEvent(new Event('input')); }
+    }));
+    const all = $('[data-role-checkall]', bar);
+    if (all) {
+      all.addEventListener('click', () => {
+        $$('.upitem:not([hidden]) input[type=checkbox]', box).forEach((i) => { i.checked = true; });
+      });
+    }
+  });
+  /* show/hide a panel (e.g. the "มอบหมายเพิ่ม" form); links keep a no-JS fallback href */
+  $$('[data-toggle-panel]').forEach((btn) => btn.addEventListener('click', (ev) => {
+    const panel = $(btn.dataset.togglePanel);
+    if (!panel) { return; }
+    ev.preventDefault();
+    panel.hidden = !panel.hidden;
+    $$('[data-toggle-panel="' + btn.dataset.togglePanel + '"][aria-expanded]').forEach((b) => b.setAttribute('aria-expanded', String(!panel.hidden)));
+    if (!panel.hidden) { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); const f = $('input[type=search], input:not([type=hidden])', panel); if (f) { f.focus({ preventScroll: true }); } }
+  }));
+
+  /* client-side datatable: search · filters · sort · paging over rows already in the page */
+  $$('[data-cdt]').forEach((wrap) => {
+    const tbody = $('tbody', wrap);
+    let rows = $$('tr[data-row]', tbody);
+    const search = $('[data-cdt-search]', wrap);
+    const filters = $$('[data-cdt-filter]', wrap);
+    const perSel = $('[data-cdt-per]', wrap);
+    const info = $('[data-cdt-info]', wrap);
+    const pager = $('[data-cdt-pager]', wrap);
+    const empty = $('[data-cdt-empty]', wrap);
+    const checkPage = $('[data-cdt-checkpage]', wrap);
+    let page = 1;
+    let sortIdx = -1; let sortDir = 1;
+    const fmt = (n) => n.toLocaleString('th-TH');
+    const matches = () => rows.filter((r) => r.dataset.match !== '0');
+    function apply() {
+      const q = search ? search.value.trim().toLowerCase() : '';
+      rows.forEach((r) => {
+        let ok = q === '' || (r.dataset.search || '').includes(q);
+        filters.forEach((f) => { if (f.value !== '' && r.dataset[f.dataset.cdtFilter] !== f.value) { ok = false; } });
+        r.dataset.match = ok ? '1' : '0';
+      });
+      page = 1; render();
+    }
+    function render() {
+      const per = perSel ? +perSel.value : 0;
+      const vis = matches();
+      const pages = per ? Math.max(1, Math.ceil(vis.length / per)) : 1;
+      page = Math.min(Math.max(1, page), pages);
+      const start = per ? (page - 1) * per : 0;
+      const shown = new Set(per ? vis.slice(start, start + per) : vis);
+      rows.forEach((r) => { r.hidden = !shown.has(r); });
+      if (empty) { empty.hidden = vis.length > 0; }
+      if (info) {
+        info.innerHTML = vis.length ? 'แสดง <b>' + fmt(start + 1) + '–' + fmt(start + shown.size) + '</b> จาก <b>' + fmt(vis.length) + '</b> รายการ' + (vis.length !== rows.length ? ' <span class="muted">(กรองจากทั้งหมด ' + fmt(rows.length) + ')</span>' : '') : 'ไม่พบรายการตามเงื่อนไข';
+      }
+      if (pager) {
+        pager.innerHTML = '';
+        if (pages > 1) {
+          const add = (label, p, cls) => {
+            const b = document.createElement(p ? 'button' : 'span');
+            b.className = 'pg ' + (cls || ''); b.textContent = label;
+            if (p) { b.type = 'button'; b.addEventListener('click', () => { page = p; render(); wrap.scrollIntoView({ block: 'start' }); }); }
+            pager.appendChild(b);
+          };
+          add('‹ ก่อนหน้า', page > 1 ? page - 1 : 0, page > 1 ? '' : 'pg-off');
+          const win = [...new Set([1, page - 2, page - 1, page, page + 1, page + 2, pages])].filter((p) => p >= 1 && p <= pages).sort((a, b) => a - b);
+          let prev = 0;
+          win.forEach((p) => { if (p - prev > 1) { add('…', 0, 'pg-gap'); } if (p === page) { add(String(p), 0, 'pg-on'); } else { add(String(p), p); } prev = p; });
+          add('ถัดไป ›', page < pages ? page + 1 : 0, page < pages ? '' : 'pg-off');
+        }
+      }
+      syncChecks();
+    }
+    function syncChecks() {
+      if (!checkPage) { return; }
+      const boxes = rows.filter((r) => !r.hidden).map((r) => $('input[type=checkbox]', r)).filter(Boolean);
+      const n = boxes.filter((b) => b.checked).length;
+      checkPage.checked = boxes.length > 0 && n === boxes.length;
+      checkPage.indeterminate = n > 0 && n < boxes.length;
+    }
+    $$('th[data-sort]', wrap).forEach((th) => {
+      const trigger = $('.th-sort', th) || th;
+      trigger.addEventListener('click', () => {
+        const idx = th.cellIndex;
+        sortDir = sortIdx === idx ? -sortDir : 1; sortIdx = idx;
+        const num = th.dataset.sort === 'num';
+        const key = (r) => { const c = r.cells[idx]; const v = c.dataset.sort !== undefined ? c.dataset.sort : c.textContent.trim(); return num ? parseFloat(v) || 0 : v; };
+        rows.sort((a, b) => { const x = key(a); const y = key(b); return (num ? x - y : String(x).localeCompare(String(y), 'th')) * sortDir; });
+        rows.forEach((r) => tbody.insertBefore(r, empty || null));
+        $$('th[data-sort]', wrap).forEach((h) => {
+          const on = h === th; h.classList.toggle('th-sorted', on);
+          h.setAttribute('aria-sort', on ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
+          const i = $('.th-sort i', h); if (i) { i.textContent = on ? (sortDir > 0 ? '▲' : '▼') : '↕'; }
+        });
+        render();
+      });
+    });
+    if (search) { search.addEventListener('input', apply); }
+    filters.forEach((f) => f.addEventListener('change', apply));
+    if (perSel) { perSel.addEventListener('change', () => { page = 1; render(); }); }
+    if (checkPage) {
+      checkPage.addEventListener('change', () => {
+        rows.filter((r) => !r.hidden).forEach((r) => { const b = $('input[type=checkbox]', r); if (b) { b.checked = checkPage.checked; } });
+        wrap.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+    tbody.addEventListener('change', syncChecks);
+    apply();
+  });
+
+  /* bulk bar: count ticked rows, show the options of the chosen command, confirm before removing */
+  $$('[data-bulkbar]').forEach((bar) => {
+    const boxes = () => $$('input[type=checkbox][form="' + bar.id + '"]');
+    const count = $('[data-bulk-count]', bar);
+    const sel = $('[data-bulk-action]', bar);
+    const submit = $('[data-bulk-submit]', bar);
+    const refresh = () => {
+      const n = boxes().filter((b) => b.checked).length;
+      count.textContent = n;
+      bar.classList.toggle('is-active', n > 0);
+      $$('[data-bulk-for]', bar).forEach((o) => { o.hidden = o.dataset.bulkFor !== sel.value; });
+      submit.disabled = n === 0 || sel.value === '';
+      boxes().forEach((b) => { const tr = b.closest('tr'); if (tr) { tr.classList.toggle('row-picked', b.checked); } });
+    };
+    document.addEventListener('change', (ev) => { if (ev.target === sel || (ev.target.matches && ev.target.matches('input[type=checkbox]'))) { refresh(); } });
+    $('[data-bulk-clear]', bar).addEventListener('click', () => { boxes().forEach((b) => { b.checked = false; }); const cp = $('[data-cdt-checkpage]'); if (cp) { cp.checked = false; cp.indeterminate = false; } refresh(); });
+    bar.addEventListener('submit', (ev) => {
+      const n = boxes().filter((b) => b.checked).length;
+      if (sel.value === 'remove' && !window.confirm('ยกเลิกการมอบหมาย ' + n + ' รายการ?' + ($('[name=bulk_force]', bar).checked ? '\nรวมคนที่กรอกข้อมูลแล้ว — ข้อมูลและไฟล์ของคนเหล่านั้นจะถูกลบ' : ''))) { ev.preventDefault(); }
+    });
+    refresh();
+  });
+
+  /* datatable toolbar: filters apply as soon as a dropdown changes */
+  $$('form[data-dt-form] select').forEach((sel) => sel.addEventListener('change', () => sel.form.submit()));
   $$('[data-check-group]').forEach((c) => c.addEventListener('change', () => {
     $$('.upitem:not([hidden]) input[type=checkbox]', c.closest('fieldset')).forEach((i) => { i.checked = c.checked; });
   }));
@@ -492,4 +663,154 @@
       });
     }
   })();
+})();
+
+/* searchable select: <select data-combo> becomes a type-to-filter autocomplete.
+   The real <select> stays in the form (hidden) and carries the value. */
+(function () {
+  const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  document.querySelectorAll('select[data-combo]').forEach((sel) => {
+    const required = sel.required;
+    sel.required = false;
+    sel.hidden = true;
+    const wrap = document.createElement('div');
+    wrap.className = 'combo';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = sel.className || 'input';
+    inp.autocomplete = 'off';
+    inp.setAttribute('role', 'combobox');
+    inp.setAttribute('aria-expanded', 'false');
+    inp.placeholder = sel.dataset.combo || 'พิมพ์เพื่อค้นหา…';
+    if (required) inp.required = true;
+    const list = document.createElement('ul');
+    list.className = 'combo-list';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    wrap.append(inp, list);
+    sel.after(wrap);
+
+    // flatten options once: {value, text, group, key}
+    const items = [];
+    Array.from(sel.options).forEach((o) => {
+      if (!o.value) return;
+      const group = o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '';
+      items.push({ value: o.value, text: o.textContent.trim(), group, key: norm(o.textContent + ' ' + group) });
+    });
+
+    let shown = [], active = -1;
+    const MAX = 80;
+    const pick = (it) => {
+      sel.value = it ? it.value : '';
+      inp.value = it ? it.text : '';
+      inp.setCustomValidity('');
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      close();
+    };
+    const close = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); active = -1; };
+    const setActive = (i) => {
+      const lis = list.querySelectorAll('li[data-i]');
+      if (!lis.length) return;
+      active = (i + lis.length) % lis.length;
+      lis.forEach((li, k) => li.classList.toggle('is-active', k === active));
+      lis[active].scrollIntoView({ block: 'nearest' });
+    };
+    const render = () => {
+      const terms = norm(inp.value).split(' ').filter(Boolean);
+      const hits = items.filter((it) => terms.every((t) => it.key.includes(t)));
+      shown = hits.slice(0, MAX);
+      list.innerHTML = '';
+      let lastGroup = null;
+      shown.forEach((it, i) => {
+        if (it.group !== lastGroup && it.group) {
+          const g = document.createElement('li');
+          g.className = 'combo-group';
+          g.textContent = it.group;
+          list.append(g);
+        }
+        lastGroup = it.group;
+        const li = document.createElement('li');
+        li.dataset.i = i;
+        li.setAttribute('role', 'option');
+        li.textContent = it.text;
+        if (it.value === sel.value) li.classList.add('is-sel');
+        li.addEventListener('mousedown', (e) => { e.preventDefault(); pick(it); });
+        list.append(li);
+      });
+      if (!hits.length) {
+        const li = document.createElement('li');
+        li.className = 'combo-empty';
+        li.textContent = 'ไม่พบรายชื่อที่ตรงกับ “' + inp.value.trim() + '”';
+        list.append(li);
+      } else if (hits.length > MAX) {
+        const li = document.createElement('li');
+        li.className = 'combo-empty';
+        li.textContent = 'แสดง ' + MAX + ' จาก ' + hits.length + ' รายชื่อ — พิมพ์เพิ่มเพื่อกรอง';
+        list.append(li);
+      }
+      list.hidden = false;
+      inp.setAttribute('aria-expanded', 'true');
+      active = -1;
+      if (terms.length && shown.length) setActive(0);
+    };
+
+    inp.addEventListener('focus', () => { inp.select(); render(); });
+    inp.addEventListener('click', () => { if (list.hidden) render(); });
+    inp.addEventListener('input', () => { sel.value = ''; render(); });
+    inp.addEventListener('blur', () => {
+      // leave a typed name that exactly matches one option selected; otherwise restore
+      if (!sel.value) {
+        const exact = items.filter((it) => norm(it.text) === norm(inp.value));
+        if (exact.length === 1) pick(exact[0]); else if (inp.value && shown.length === 1) pick(shown[0]);
+      }
+      const cur = items.find((it) => it.value === sel.value);
+      if (cur) inp.value = cur.text;
+      close();
+    });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) render(); setActive(active + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+      else if (e.key === 'Enter') {
+        if (!list.hidden && active >= 0 && shown[active]) { e.preventDefault(); pick(shown[active]); }
+        else if (!list.hidden && shown.length === 1) { e.preventDefault(); pick(shown[0]); }
+      } else if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); close(); } }
+    });
+
+    // the visible box must name someone from the list before the form submits
+    sel.form && sel.form.addEventListener('submit', (e) => {
+      if (required && !sel.value) {
+        e.preventDefault();
+        inp.setCustomValidity(inp.value ? 'เลือกชื่อจากรายการ' : 'กรุณาเลือกผู้ให้ข้อมูล');
+        inp.reportValidity();
+      }
+    });
+    inp.addEventListener('input', () => inp.setCustomValidity(''));
+
+    // preselected value (e.g. after a validation round-trip)
+    const pre = items.find((it) => it.value === sel.value);
+    if (pre) inp.value = pre.text;
+  });
+})();
+
+/* public landing: filter result cards by text and fiscal year */
+(function () {
+  const box = document.querySelector('[data-pub-filter]'); if (!box) return;
+  const q = box.querySelector('[data-pub-q]'), y = box.querySelector('[data-pub-year]');
+  const cards = Array.from(document.querySelectorAll('[data-pub-card]')), none = document.querySelector('[data-pub-none]');
+  const apply = () => {
+    const terms = (q.value || '').toLowerCase().split(/\s+/).filter(Boolean), yr = y ? y.value : '';
+    let n = 0;
+    cards.forEach((c) => { const ok = terms.every((t) => c.dataset.search.includes(t)) && (!yr || c.dataset.year === yr); c.hidden = !ok; if (ok) n++; });
+    if (none) none.hidden = n > 0;
+  };
+  q.addEventListener('input', apply); if (y) y.addEventListener('change', apply);
+})();
+
+/* send-out sheet: toggle the "where this total comes from" panel under each number */
+(function () {
+  document.querySelectorAll('[data-src-toggle]').forEach((btn) => btn.addEventListener('click', () => {
+    const panel = document.getElementById(btn.dataset.srcToggle); if (!panel) return;
+    panel.hidden = !panel.hidden;
+    btn.setAttribute('aria-expanded', String(!panel.hidden));
+  }));
 })();
