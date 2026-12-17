@@ -80,6 +80,8 @@
   document.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('input[data-suggest]')) fillSuggest(e.target); });
   document.addEventListener('click', (e) => {
     const inp = e.target.closest && e.target.closest('input[data-suggest]'); if (!inp || inp.value) return;
+    // the browser's own ▾ (right edge) already toggles the list — opening it again here would close it
+    if (e.clientX > inp.getBoundingClientRect().right - 36) return;
     if (fillSuggest(inp) && inp.showPicker) { try { inp.showPicker(); } catch (_) {} }
   });
 
