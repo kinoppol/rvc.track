@@ -290,7 +290,7 @@ if ($preview) {
                             <?php elseif ($c['type'] === 'date'): ?>
                               <input class="input" type="date" name="<?= h($nm) ?>" value="<?= h($cv) ?>">
                             <?php else: ?>
-                              <input class="input" name="<?= h($nm) ?>" value="<?= h($cv) ?>">
+                              <input class="input" name="<?= h($nm) ?>" value="<?= h($cv) ?>" data-suggest autocomplete="off" title="เลือกจากที่กรอกในแถวก่อนหน้า หรือพิมพ์ใหม่">
                             <?php endif; ?>
                           </td>
                         <?php endforeach; ?>

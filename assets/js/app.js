@@ -60,6 +60,29 @@
     last.after(tr); recalc(table); const first = tr.querySelector('input, select'); if (first) first.focus();
   }));
 
+  /* table text cells: suggest what was already typed in the same column of other rows
+     (a native <datalist>, so new text can still be typed and nothing is clipped by the table's scroll box) */
+  const suggestCol = (inp) => { const m = inp.name.match(/^(f\d+)\[\d+\]\[([^\]]+)\]$/); return m ? m[1] + '-' + m[2] : null; };
+  const fillSuggest = (inp) => {
+    const table = inp.closest('table[data-table-editor]'); const col = suggestCol(inp); if (!table || !col) return 0;
+    const id = 'sg-' + col.replace(/[^\w-]/g, '_');
+    let dl = document.getElementById(id);
+    if (!dl) { dl = document.createElement('datalist'); dl.id = id; document.body.append(dl); }
+    const seen = new Set();
+    $$('input[data-suggest]', table).forEach((o) => {
+      if (o === inp || suggestCol(o) !== col) return;
+      const v = o.value.trim(); if (v) seen.add(v);
+    });
+    dl.replaceChildren(...Array.from(seen).sort((a, b) => a.localeCompare(b, 'th')).map((v) => { const op = document.createElement('option'); op.value = v; return op; }));
+    inp.setAttribute('list', id);
+    return seen.size;
+  };
+  document.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('input[data-suggest]')) fillSuggest(e.target); });
+  document.addEventListener('click', (e) => {
+    const inp = e.target.closest && e.target.closest('input[data-suggest]'); if (!inp || inp.value) return;
+    if (fillSuggest(inp) && inp.showPicker) { try { inp.showPicker(); } catch (_) {} }
+  });
+
   /* show / hide inputs by a selector value (builder & roll-up editors) */
   function bindSwitch(scope, selectSel, showAttr, hideAttr) {
     const sel = $(selectSel, scope); if (!sel) return;
