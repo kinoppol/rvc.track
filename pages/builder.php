@@ -26,7 +26,8 @@ function builder_collect(array $post, ?array $existing): array
         'label' => trim((string) ($post['label'] ?? '')),
         'help' => trim((string) ($post['help'] ?? '')) ?: null,
         'unit' => trim((string) ($post['unit'] ?? '')) ?: null,
-        'is_required' => !empty($post['is_required']) ? 1 : 0,
+        // a file question has its own "ต้องแนบไฟล์" box; both boxes are in the form, so read only the one for this type
+        'is_required' => !empty($post[$type === 'file' ? 'is_required_file' : 'is_required']) ? 1 : 0,
         'evidence' => in_array($post['evidence'] ?? '', ['none', 'optional', 'required'], true) ? $post['evidence'] : 'none',
         'options_json' => $options ? json_encode($options, JSON_UNESCAPED_UNICODE) : null,
         'config_json' => $config ? json_encode($config, JSON_UNESCAPED_UNICODE) : null,
@@ -137,7 +138,7 @@ function field_editor(array $f, string $action, int $reqId, int $answered = 0): 
           <textarea class="input mono" name="columns" rows="5" placeholder="type | ประเภทเครื่อง | choice | PC, All-in-One, Notebook&#10;owner | ผู้ใช้งาน | choice | ครู/บุคลากร, นักเรียน&#10;qty | จำนวน | number | | เครื่อง&#10;room | ห้อง / สถานที่ | text"><?= h(columns_text($f['config']['columns'] ?? [])) ?></textarea></label>
         <div class="field span-2 fe-flags" data-hide="section">
           <label class="check" data-hide="file"><input type="checkbox" name="is_required" value="1" <?= !empty($f['is_required']) ? 'checked' : '' ?>> ต้องตอบ</label>
-          <label class="check" data-show="file"><input type="checkbox" name="is_required" value="1" <?= !empty($f['is_required']) ? 'checked' : '' ?>> ต้องแนบไฟล์</label>
+          <label class="check" data-show="file"><input type="checkbox" name="is_required_file" value="1" <?= !empty($f['is_required']) ? 'checked' : '' ?>> ต้องแนบไฟล์</label>
           <span class="seg" data-hide="file">
             <span class="seg-label">หลักฐาน</span>
             <?php foreach (['none' => 'ไม่ต้องแนบ', 'optional' => 'แนบได้', 'required' => 'ต้องแนบ'] as $k => $v): ?>

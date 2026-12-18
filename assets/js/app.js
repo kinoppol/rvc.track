@@ -97,7 +97,8 @@
   }
   function toggle(el, on) {
     el.hidden = !on;
-    $$('input, select, textarea', el).forEach((i) => { i.disabled = !on; });
+    // switching a block on must not re-enable inputs inside a part of it that is itself hidden
+    $$('input, select, textarea', el).forEach((i) => { const hid = i.parentElement && i.parentElement.closest('[hidden]'); i.disabled = !on || !!(hid && hid !== el && el.contains(hid)); });
     if (el.matches('input, select, textarea')) el.disabled = !on;
   }
   $$('[data-field-editor]').forEach((f) => bindSwitch(f, '[data-type-select]', 'data-show', 'data-hide'));
