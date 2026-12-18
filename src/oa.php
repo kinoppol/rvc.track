@@ -566,6 +566,7 @@ function oa_login_user(array $oaUser): array|string
     }
     q('UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = NOW(), must_change_password = 0 WHERE id = ?', [$local['id']]);
     session_regenerate_id(true);
+    unset($_SESSION['impersonator']);
     $_SESSION['uid'] = (int) $local['id'];
     return $local;
 }

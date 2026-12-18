@@ -1421,3 +1421,7 @@ main.main.is-loading.sk-keep-tabs > .section-tabs { display: flex !important; }
 .cl-src p { margin: 6px 0 0; }
 .cl-hint { font-size: 12.5px; color: var(--muted); margin: 0 0 4px; }
 @media print { .cl-val-btn output { background: none !important; } }
+
+/* ---------- impersonation bar (admin acting as another user) ---------- */
+.imp-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 16px; border-radius: 12px; background: var(--ochre-tint); color: #8a5a00; box-shadow: inset 4px 0 0 currentColor; font-size: 14.5px; position: sticky; top: 0; z-index: 20; }
+.imp-bar span { flex: 1 1 auto; color: var(--ink); }

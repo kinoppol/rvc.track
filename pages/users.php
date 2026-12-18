@@ -85,6 +85,16 @@ if (is_post()) {
     }
 
     $uid = input_int('user_id');
+    if ($action === 'impersonate' && $uid) {
+        $ok = impersonate_start($uid);
+        if ($ok !== true) {
+            flash('error', $ok);
+            redirect('users');
+        }
+        $as = q_val('SELECT full_name FROM users WHERE id = ?', [$uid]);
+        flash('info', 'กำลังสวมสิทธิ์เป็น ' . $as . ' — ลงชื่อออกเพื่อกลับเป็นผู้ดูแลระบบ');
+        redirect('home');
+    }
     if ($action === 'reset' && $uid) {
         $u = q_one('SELECT username, full_name FROM users WHERE id = ?', [$uid]);
         $pw = random_password();
@@ -232,6 +242,7 @@ if ($created): ?>
       <td><small><?= $u['last_login_at'] ? thai_date($u['last_login_at'], true) : '—' ?></small></td>
       <td class="actions">
         <a class="btn btn-sm btn-ghost" href="<?= h($link(['edit' => $u['id'], 'page' => $page > 1 ? $page : ''])) ?>#new">แก้ไข</a>
+        <?php if ($u['is_active'] && (int) $u['id'] !== (int) $me['id'] && !impersonator_id()): ?><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>"><button class="btn btn-sm btn-ghost" name="action" value="impersonate" title="เข้าใช้ระบบในฐานะผู้ใช้นี้ — ลงชื่อออกเพื่อกลับเป็นผู้ดูแลระบบ" data-confirm="สวมสิทธิ์เป็น <?= h($u['full_name']) ?>? ทุกการกระทำจะบันทึกในนามผู้ใช้นี้ (ระบุว่าคุณเป็นผู้สวมสิทธิ์) — ลงชื่อออกเพื่อกลับเป็นผู้ดูแลระบบ">สวมสิทธิ์</button></form><?php endif; ?>
         <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>"><button class="btn btn-sm btn-ghost" name="action" value="reset" data-confirm="ตั้งรหัสผ่านชั่วคราวใหม่ให้ <?= h($u['full_name']) ?>?">รีเซ็ตรหัส</button></form>
       </td>
     </tr>

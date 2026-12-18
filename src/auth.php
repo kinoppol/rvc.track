@@ -62,7 +62,7 @@ function require_login(): array
         $_SESSION['after_login'] = $_SERVER['REQUEST_URI'] ?? '';
         redirect('login');
     }
-    if ((int) $u['must_change_password'] === 1 && ($_GET['r'] ?? '') !== 'profile' && ($_GET['r'] ?? '') !== 'logout') {
+    if ((int) $u['must_change_password'] === 1 && !impersonator_id() && ($_GET['r'] ?? '') !== 'profile' && ($_GET['r'] ?? '') !== 'logout') {
         flash('warn', 'กรุณาตั้งรหัสผ่านใหม่ก่อนเริ่มใช้งาน');
         redirect('profile');
     }
@@ -107,8 +107,59 @@ function attempt_login(string $username, string $password): array|string
     }
     q('UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = NOW() WHERE id = ?', [$u['id']]);
     session_regenerate_id(true);
+    unset($_SESSION['impersonator']);
     $_SESSION['uid'] = (int) $u['id'];
     return $u;
+}
+
+/* ---------- impersonation: an admin acts as another user until they sign out ---------- */
+
+/** id of the admin who is acting as the current user, or 0 when nobody is impersonating. */
+function impersonator_id(): int
+{
+    return (int) ($_SESSION['impersonator'] ?? 0);
+}
+
+function impersonator(): ?array
+{
+    $id = impersonator_id();
+    return $id ? (q_one('SELECT id, full_name, username FROM users WHERE id = ?', [$id]) ?: null) : null;
+}
+
+/** Switch the session to $targetId. Only a real (not impersonated) admin may start. */
+function impersonate_start(int $targetId): string|true
+{
+    $me = current_user();
+    if (!$me || $me['role'] !== 'admin' || impersonator_id()) {
+        return 'เฉพาะผู้ดูแลระบบเท่านั้นที่สวมสิทธิ์ผู้อื่นได้';
+    }
+    if ($targetId === (int) $me['id']) {
+        return 'สวมสิทธิ์เป็นตัวเองไม่ได้';
+    }
+    $t = q_one('SELECT id, full_name, is_active FROM users WHERE id = ?', [$targetId]);
+    if (!$t || !(int) $t['is_active']) {
+        return 'ไม่พบผู้ใช้ หรือบัญชีถูกปิดใช้งาน';
+    }
+    audit('auth.impersonate_start', 'user', $targetId, ['as' => $t['full_name']]);
+    session_regenerate_id(true);
+    $_SESSION['impersonator'] = (int) $me['id'];
+    $_SESSION['uid'] = (int) $t['id'];
+    unset($_SESSION['after_login'], $_SESSION['after_password']);
+    return true;
+}
+
+/** Return to the admin account. Returns false when no impersonation was active. */
+function impersonate_stop(): bool
+{
+    $adminId = impersonator_id();
+    if (!$adminId) {
+        return false;
+    }
+    audit('auth.impersonate_stop', 'user', (int) ($_SESSION['uid'] ?? 0) ?: null);
+    session_regenerate_id(true);
+    unset($_SESSION['impersonator'], $_SESSION['after_login'], $_SESSION['after_password']);
+    $_SESSION['uid'] = $adminId;
+    return true;
 }
 
 function logout(): void
