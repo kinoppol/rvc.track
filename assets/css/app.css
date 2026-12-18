@@ -1434,3 +1434,14 @@ main.main.is-loading.sk-keep-tabs > .section-tabs { display: flex !important; }
 .rimport textarea { font-size: 13px; }
 .rimport textarea[readonly] { white-space: pre; overflow-x: auto; }
 .rimport .h3 { margin-top: 16px; }
+
+/* export for the สอศ. Excel template */
+.xi-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; align-items: end; margin: 12px 0 18px; }
+.xi-form .field { margin: 0; }
+.xi-groups { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.xi-groups > span { font-weight: 600; }
+.xi-form .btn-row { grid-column: 1 / -1; margin: 0; }
+.xi-totals { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 10px 0; }
+.xi-totals li { background: var(--grape-tint); color: #4a25b8; border-radius: 99px; padding: 4px 12px; font-size: 13.5px; display: flex; gap: 6px; align-items: baseline; }
+.xi-totals b { font-family: var(--mono); }
+tr.xi-warn td { background: var(--ochre-tint); }

@@ -106,6 +106,7 @@ request_header($req, 'request');
         <div class="btn-row">
           <?php if (can_manage()): ?><a class="btn btn-sm" href="<?= url('assign', ['id' => $id]) ?>"><?= icon('plus', 16) ?> มอบหมายเพิ่ม</a><?php endif; ?>
           <a class="btn btn-sm btn-ghost" href="<?= url('export', ['id' => $id]) ?>"><?= icon('download', 16) ?> ส่งออกข้อมูลรายละเอียด (CSV)</a>
+          <?php if (array_filter(request_fields($id), static fn ($f) => $f['type'] === 'table')): ?><a class="btn btn-sm btn-ghost" href="<?= url('export_items', ['id' => $id]) ?>"><?= icon('download', 16) ?> ส่งออกสำหรับไฟล์ Excel ของ สอศ.</a><?php endif; ?>
           <a class="btn btn-sm btn-ghost" href="<?= url('printform', ['id' => $id]) ?>" target="_blank" rel="noopener"><?= icon('print', 16) ?> พิมพ์แบบฟอร์มเปล่า</a>
           <?php if ($pendingPeople): ?><a class="btn btn-sm btn-ghost" href="<?= url('printform', ['id' => $id, 'all' => 'pending']) ?>" target="_blank" rel="noopener" title="พิมพ์แบบฟอร์มพร้อมชื่อ คนละแผ่น สำหรับผู้ที่ยังไม่ส่ง"><?= icon('print', 16) ?> พิมพ์ให้ผู้ที่ยังไม่ส่ง (<?= count($pendingPeople) ?>)</a><?php endif; ?>
         </div>
