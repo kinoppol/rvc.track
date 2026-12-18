@@ -1425,3 +1425,12 @@ main.main.is-loading.sk-keep-tabs > .section-tabs { display: flex !important; }
 /* ---------- impersonation bar (admin acting as another user) ---------- */
 .imp-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 16px; border-radius: 12px; background: var(--ochre-tint); color: #8a5a00; box-shadow: inset 4px 0 0 currentColor; font-size: 14.5px; position: sticky; top: 0; z-index: 20; }
 .imp-bar span { flex: 1 1 auto; color: var(--ink); }
+
+/* roll-up items: paste import / copy-all */
+.rimport { margin: 18px 0; }
+.rimport > summary { cursor: pointer; display: flex; gap: 8px; align-items: center; margin: 0; }
+.rimport[open] > summary { margin-bottom: 10px; }
+.rimport-fmt { white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; background: var(--paper); border: 1px dashed var(--rule-strong); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; color: var(--ink-2); }
+.rimport textarea { font-size: 13px; }
+.rimport textarea[readonly] { white-space: pre; overflow-x: auto; }
+.rimport .h3 { margin-top: 16px; }

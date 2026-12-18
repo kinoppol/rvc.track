@@ -88,6 +88,40 @@ if (is_post() && can_manage()) {
         flash('ok', 'บันทึกข้อสรุป ' . $d['item_key'] . ' แล้ว');
         redirect('rollup', ['id' => $id]);
     }
+    if ($action === 'import') {
+        $text = (string) input('spec');
+        $fieldsByKey = array_column($fields, null, 'field_key');
+        $res = rollup_items_from_text($text, $fieldsByKey);
+        if ($res['errors'] || !$res['rows']) {
+            $_SESSION['rollup_import_text'] = $text;
+            flash('error', $res['errors'] ? 'ยังไม่ได้นำเข้า — แก้ไขแล้วลองใหม่: ' . implode(' · ', $res['errors']) : 'ไม่พบข้อสรุปในข้อความที่วาง');
+            redirect('rollup', ['id' => $id, 'import' => 1]);
+        }
+        $added = $updated = 0;
+        foreach ($res['rows'] as $d) {
+            if ($d['item_key'] === '') {
+                $n = (int) q_val('SELECT COUNT(*) FROM rollup_items WHERE request_id = ?', [$id]) + 1;
+                do {
+                    $d['item_key'] = 'A' . $n++;
+                } while (q_val('SELECT 1 FROM rollup_items WHERE request_id = ? AND item_key = ?', [$id, $d['item_key']]));
+            }
+            $old = q_val('SELECT id FROM rollup_items WHERE request_id = ? AND item_key = ?', [$id, $d['item_key']]);
+            if ($old) {
+                $sets = implode(', ', array_map(static fn ($k) => "$k = ?", array_keys($d)));
+                q("UPDATE rollup_items SET $sets, indicator_key = NULL, indicator_params = NULL WHERE id = ?", [...array_values($d), $old]);
+                $updated++;
+            } else {
+                $d['request_id'] = $id;
+                $d['sort_order'] = (int) q_val('SELECT COALESCE(MAX(sort_order),0) FROM rollup_items WHERE request_id = ?', [$id]) + 10;
+                q('INSERT INTO rollup_items (' . implode(',', array_keys($d)) . ') VALUES (' . implode(',', array_fill(0, count($d), '?')) . ')', array_values($d));
+                $added++;
+            }
+        }
+        unset($_SESSION['rollup_import_text']);
+        audit('rollup.import', 'request', $id, ['added' => $added, 'updated' => $updated]);
+        flash('ok', 'นำเข้าข้อสรุปแล้ว — เพิ่มใหม่ ' . $added . ' ข้อ' . ($updated ? ' · แทนที่ข้อเดิมที่รหัสตรงกัน ' . $updated . ' ข้อ' : ''));
+        redirect('rollup', ['id' => $id]);
+    }
     if ($action === 'delete' && $iid) {
         q('DELETE FROM rollup_items WHERE id = ? AND request_id = ?', [$iid, $id]);
         flash('ok', 'ลบข้อสรุปแล้ว');
@@ -139,9 +173,9 @@ function rollup_editor(array $it, string $action, int $reqId, array $fields, arr
             <?php endforeach; ?>
           </select></label>
         <label class="field" data-agg-show="sum avg min max"><span>คอลัมน์ตัวเลข (เฉพาะตาราง)</span>
-          <select class="input" name="column_key"><option value="">—</option><?php foreach ($tableCols as $k => $l): ?><option value="<?= h($k) ?>" <?= ($it['column_key'] ?? '') === $k ? 'selected' : '' ?>><?= h($k . ' — ' . $l) ?></option><?php endforeach; ?></select></label>
-        <label class="field span-2" data-agg-show="sum count_rows count_assign avg min max"><span>เงื่อนไขกรองแถว — บรรทัดละ 1 เงื่อนไข: <code>รหัสคอลัมน์ = ค่า1, ค่า2</code> (สำหรับนับผู้ตอบ: <code>ตอบ = มี</code>)</span>
-          <textarea class="input mono" name="filter" rows="2" placeholder="owner = ครู/บุคลากร&#10;type = PC, All-in-One"><?= h(rollup_filter_text(json_arr($it['filter_json'] ?? null))) ?></textarea></label>
+          <select class="input" name="column_key"><option value="">—</option><?php $ck = (string) ($it['column_key'] ?? ''); if ($ck !== '' && !isset($tableCols[$ck])): ?><option value="<?= h($ck) ?>" selected><?= h($ck) ?> (รวมหลายคอลัมน์)</option><?php endif; ?><?php foreach ($tableCols as $k => $l): ?><option value="<?= h($k) ?>" <?= ($it['column_key'] ?? '') === $k ? 'selected' : '' ?>><?= h($k . ' — ' . $l) ?></option><?php endforeach; ?></select></label>
+        <label class="field span-2" data-agg-show="sum count_rows count_assign avg min max"><span>เงื่อนไขกรองแถว — บรรทัดละ 1 เงื่อนไข: <code>รหัสคอลัมน์ = ค่า1, ค่า2</code> · <code>!=</code> ไม่ใช่ · ตัวเลข <code>qty &gt;= 1</code> · อายุจากปีที่ได้มา <code>อายุ:acquired &lt;= 5</code> (สำหรับนับผู้ตอบ: <code>ตอบ = มี</code>)</span>
+          <textarea class="input mono" name="filter" rows="2" placeholder="owner = ครู/บุคลากร&#10;type = PC, All-in-One&#10;อายุ:acquired <= 5"><?= h(rollup_filter_text(json_arr($it['filter_json'] ?? null))) ?></textarea></label>
         <?php $ik = $it['indicator_key'] ?? 'snapshot'; $ip = ind_params(json_arr($it['indicator_params'] ?? null)); ?>
         <label class="field span-2" data-agg-show="indicator"><span>ตัวชี้วัด (คำนวณจากข้อมูล ศธ.02 ชุดที่ใช้งานอยู่)</span>
           <select class="input" name="indicator_key">
@@ -230,7 +264,28 @@ $problems = count(array_filter($items, static fn ($r) => $r['error'] || ($r['che
   <?php endforeach; ?>
 </ol>
 
-<?php if (can_manage()): ?>
+<?php if (can_manage()):
+    $importText = (string) ($_SESSION['rollup_import_text'] ?? '');
+    $rawItems = array_map(static fn ($r) => $r['item'], $items);
+    $exportText = rollup_items_to_text($rawItems, $fieldById); ?>
+<details class="card card-pad rimport" id="import" <?= input('import') || $importText !== '' ? 'open' : '' ?>>
+  <summary class="h2"><?= icon('copy') ?> นำเข้า / คัดลอกข้อสรุปเป็นข้อความ</summary>
+  <p class="hint">วางข้อความ บรรทัดละ 1 ข้อสรุป คั่นช่องด้วย <code>|</code> — ใช้คัดลอกข้อสรุปจากคำขออื่น หรือเตรียมตามแบบฟอร์มของ สอศ. ไว้ล่วงหน้า ถ้ารหัสตรงกับข้อเดิม ระบบจะแทนที่ข้อเดิม</p>
+  <pre class="rimport-fmt">รหัส | ข้อความตามแบบ สอศ. | วิธี | ที่มา | เงื่อนไข (คั่นด้วย ;) | หน่วย | ตรวจ (ควรเท่ากับ) | หมายเหตุ
+วิธี: ผลรวม · นับแถว · นับผู้ตอบ · เฉลี่ย · ต่ำสุด · สูงสุด · สูตร · กรอกเอง
+ที่มา: q1.qty  ·  q1.qty+qty_outofservice (รวมหลายคอลัมน์)  ·  {A2} + {A5} (สูตร)  ·  ตัวเลข (กรอกเอง)
+เงื่อนไข: owner = นักเรียน นักศึกษา; type != Notebook; อายุ:acquired &lt;= 5; qty &gt;= 1</pre>
+  <form method="post">
+    <?= csrf_field() ?><input type="hidden" name="action" value="import">
+    <textarea class="input mono" name="spec" rows="7" placeholder="B1 | จำนวนเครื่อง ที่มีอายุการใช้งานไม่เกิน 5 ปี | ผลรวม | q1.qty+qty_outofservice | อายุ:acquired &lt;= 5 | เครื่อง"><?= h($importText) ?></textarea>
+    <div class="btn-row"><button class="btn btn-primary btn-sm" type="submit">นำเข้าข้อสรุป</button></div>
+  </form>
+  <?php unset($_SESSION['rollup_import_text']); if ($rawItems): ?>
+    <h3 class="h3">ข้อสรุปของคำขอนี้ (คัดลอกไปวางในคำขออื่นได้)</h3>
+    <div class="copybox"><textarea class="input mono" rows="<?= min(12, count($rawItems) + 2) ?>" readonly wrap="off" id="rexport"><?= h($exportText) ?></textarea><button class="btn btn-sm" type="button" data-copy="#rexport"><?= icon('copy', 16) ?> คัดลอก</button></div>
+  <?php endif; ?>
+</details>
+
 <section class="card card-pad card-add">
   <h2 class="h2"><?= icon('sigma') ?> เพิ่มข้อสรุป</h2>
   <?php rollup_editor([], 'add', $id, $fields, $tableCols); ?>
