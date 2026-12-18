@@ -563,7 +563,20 @@ function rollup_items_from_text(string $text, array $fieldsByKey): array
                 $filter = rollup_parse_filter(str_replace(';', "\n", $c[4]));
                 $bad = array_merge($bad, array_diff(array_column($filter, 'col'), $known));
                 if ($bad) {
-                    $errors[] = $no . 'ไม่พบคอลัมน์ ' . implode(', ', array_unique($bad)) . ' ในตาราง ' . $fk . ' (มี: ' . implode(', ', $known) . ')';
+                    // name the closest real column, to catch typos such as qty_outofservice / qty_outoffservice
+                    $hints = [];
+                    foreach (array_unique($bad) as $b) {
+                        $best = null;
+                        $bestD = PHP_INT_MAX;
+                        foreach ($known as $k) {
+                            $dist = levenshtein($b, $k);
+                            if ($dist < $bestD) {
+                                [$best, $bestD] = [$k, $dist];
+                            }
+                        }
+                        $hints[] = $b . ($best !== null && $bestD <= max(2, intdiv(strlen($b), 4)) ? ' (หมายถึง ' . $best . ' ?)' : '');
+                    }
+                    $errors[] = $no . 'ไม่พบคอลัมน์ ' . implode(', ', $hints) . ' ในตาราง ' . $fk . ' (มี: ' . implode(', ', $known) . ')';
                     continue;
                 }
                 $d['column_key'] = $col ?: null;
